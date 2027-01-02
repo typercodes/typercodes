@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, LogOut, Play, RotateCcw, Swords } from "lucide-react";
+import { Eye, EyeOff, LogOut, Play, RotateCcw, Swords, X } from "lucide-react";
 import { useApp } from "./AppContext";
 import {
   DuelTypingCanvas,
@@ -31,6 +31,7 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<GhostPhase>("ready");
+  const [finishModalDismissed, setFinishModalDismissed] = useState(false);
   const [countdownLeft, setCountdownLeft] = useState(3);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [typed, setTyped] = useState("");
@@ -283,18 +284,27 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
     [finishGhostRace, phase, prefs.soundOnError, prefs.soundPack, prefs.soundVolume, replay]
   );
 
-  // Quick restart shortcut (Shift+Enter when finished)
+  // Quick restart shortcut (Shift+Enter when finished) and Esc to close popup
+  useEffect(() => {
+    if (phase === "finished") {
+      setFinishModalDismissed(false);
+    }
+  }, [phase]);
+
   useEffect(() => {
     if (phase !== "finished") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Enter" && e.shiftKey) {
         e.preventDefault();
         startRematch();
+      } else if (e.key === "Escape" && !finishModalDismissed && !showReplayModal) {
+        e.preventDefault();
+        setFinishModalDismissed(true);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, startRematch]);
+  }, [finishModalDismissed, phase, showReplayModal, startRematch]);
 
   if (loading) {
     return (
@@ -490,40 +500,96 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
         }
       />
 
-      {phase === "finished" && finalStats && (
-        <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4 tc-stagger-1">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-col gap-1">
-              <h2
-                className={`text-base font-medium ${
-                  youWon ? "text-[var(--main)]" : "text-[var(--text)]"
-                }`}
+      {phase === "finished" && finalStats && finishModalDismissed && (
+        <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setFinishModalDismissed(false)}
+            className="tc-btn-subtle text-xs px-4 py-2"
+          >
+            show results
+          </button>
+          <button
+            type="button"
+            onClick={startRematch}
+            className="tc-btn-primary text-xs px-4 py-2"
+          >
+            <RotateCcw size={13} />
+            <span>rematch ghost</span>
+          </button>
+        </div>
+      )}
+
+      {phase === "finished" && finalStats && !finishModalDismissed && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 tc-modal-backdrop"
+          onMouseDown={() => setFinishModalDismissed(true)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Ghost race results"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-xl bg-[var(--bg)] p-6 flex flex-col gap-5 tc-modal-panel"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <h2
+                  className={`text-base sm:text-lg font-medium ${
+                    youWon ? "text-[var(--main)]" : "text-[var(--text)]"
+                  }`}
+                >
+                  {youWon
+                    ? `you beat ${replay.username}'s ghost`
+                    : `${replay.username}'s ghost finished ahead`}
+                </h2>
+                <p className="text-xs text-[var(--sub)]">
+                  press shift + enter to rematch
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFinishModalDismissed(true)}
+                aria-label="Close results"
+                className="text-[var(--sub)] hover:text-[var(--text)] p-1 cursor-pointer"
               >
-                {youWon
-                  ? `you beat ${replay.username}'s ghost`
-                  : `${replay.username}'s ghost finished ahead`}
-              </h2>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--sub)] tabular-nums">
-                <span>
-                  you <span className="text-[var(--text)]">{finalStats.wpm} wpm</span> (
-                  {finalStats.accuracy}% acc, {finalStats.durationSec.toFixed(1)}s)
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 rounded-lg bg-[var(--bg-alt)] p-4 tabular-nums">
+              <div className="flex flex-col gap-1">
+                <span className="text-[0.68rem] text-[var(--sub)]">you</span>
+                <span className="text-2xl font-medium text-[var(--main)]">
+                  {finalStats.wpm} <span className="text-xs text-[var(--sub)] font-normal">wpm</span>
                 </span>
-                <span>
-                  ghost <span className="text-[var(--text)]">{Math.round(replay.wpm)} wpm</span> (
-                  {Math.round(replay.accuracy)}% acc, {ghostDurationSec.toFixed(1)}s)
+                <span className="text-xs text-[var(--sub)]">
+                  {finalStats.accuracy}% acc · {finalStats.durationSec.toFixed(1)}s
                 </span>
-                <span className={wpmDelta >= 0 ? "text-[var(--main)]" : "text-[var(--error)]"}>
-                  {wpmDelta >= 0 ? `+${wpmDelta}` : wpmDelta} wpm
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="text-[0.68rem] text-[var(--sub)]">{replay.username}&apos;s ghost</span>
+                <span className="text-2xl font-medium text-[var(--text)]">
+                  {Math.round(replay.wpm)} <span className="text-xs text-[var(--sub)] font-normal">wpm</span>
                 </span>
-                {!(isTimeMode && timeLimitSec !== null) && (
-                  <span className={timeDelta <= 0 ? "text-[var(--main)]" : "text-[var(--error)]"}>
-                    {timeDelta <= 0 ? `${timeDelta.toFixed(1)}s` : `+${timeDelta.toFixed(1)}s`}
-                  </span>
-                )}
+                <span className="text-xs text-[var(--sub)]">
+                  {Math.round(replay.accuracy)}% acc · {ghostDurationSec.toFixed(1)}s
+                </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-3 text-xs tabular-nums">
+              <span className={wpmDelta >= 0 ? "text-[var(--main)]" : "text-[var(--error)]"}>
+                {wpmDelta >= 0 ? `+${wpmDelta}` : wpmDelta} wpm diff
+              </span>
+              {!(isTimeMode && timeLimitSec !== null) && (
+                <span className={timeDelta <= 0 ? "text-[var(--main)]" : "text-[var(--error)]"}>
+                  {timeDelta <= 0 ? `${timeDelta.toFixed(1)}s faster` : `+${timeDelta.toFixed(1)}s behind`}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <button
                 type="button"
                 onClick={startRematch}
@@ -535,14 +601,14 @@ export function GhostRaceView({ resultId }: { resultId: string }) {
               <button
                 type="button"
                 onClick={() => setShowReplayModal(true)}
-                className="tc-btn-subtle bg-[var(--bg)] text-xs px-3.5 py-2"
+                className="tc-btn-subtle text-xs px-3.5 py-2"
               >
                 <Play size={13} />
                 <span>watch their replay</span>
               </button>
               <Link
                 href="/leaderboard"
-                className="tc-btn-subtle bg-[var(--bg)] text-xs px-3.5 py-2"
+                className="tc-btn-subtle text-xs px-3.5 py-2"
               >
                 back to leaderboard
               </Link>

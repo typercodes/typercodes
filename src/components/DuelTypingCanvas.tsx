@@ -319,6 +319,37 @@ export function DuelTypingCanvas({
     };
   }, []);
 
+  useEffect(() => {
+    if (disabled) return;
+    const focusNow = () => {
+      if (!inputRef.current) return;
+      inputRef.current.focus({ preventScroll: true });
+      setFocused(true);
+      onFocusChange?.(true);
+    };
+    focusNow();
+    const rafId = window.requestAnimationFrame(focusNow);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [disabled, inputRef, onFocusChange]);
+
+  useEffect(() => {
+    if (disabled) return;
+    const onWindowKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const activeEl = document.activeElement;
+      if (activeEl === inputRef.current) return;
+      const tag = (activeEl?.tagName || "").toLowerCase();
+      if (tag === "input" || tag === "textarea" || tag === "select") return;
+      if (e.key.length === 1 || e.key === "Backspace" || e.key === "Enter") {
+        inputRef.current?.focus({ preventScroll: true });
+        setFocused(true);
+        onFocusChange?.(true);
+      }
+    };
+    window.addEventListener("keydown", onWindowKey, true);
+    return () => window.removeEventListener("keydown", onWindowKey, true);
+  }, [disabled, inputRef, onFocusChange]);
+
   const registerCharRef = useCallback((idx: number, el: HTMLSpanElement | null) => {
     if (el) {
       charRefs.current.set(idx, el);
@@ -571,7 +602,7 @@ export function DuelTypingCanvas({
       <div
         onClick={() => {
           if (disabled) return;
-          inputRef.current?.focus();
+          inputRef.current?.focus({ preventScroll: true });
           setFocused(true);
           onFocusChange?.(true);
         }}
