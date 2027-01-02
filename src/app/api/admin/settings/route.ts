@@ -5,7 +5,7 @@ import { syncAllLinkedDiscordRoles } from "@/lib/discord";
 import { isValidLanguage } from "@/lib/languages";
 import { resolveEffectiveSeason, sanitizeSeasonalSettings } from "@/lib/seasons";
 import { isThemeAccessible, THEMES } from "@/lib/themes";
-import type { SiteSettingsDTO } from "@/lib/types";
+import type { SiteSettingsDTO, SponsorAdItem } from "@/lib/types";
 
 const VALID_THEME_IDS = new Set(THEMES.map((t) => t.id));
 
@@ -103,63 +103,100 @@ export async function PATCH(req: Request) {
   const rawAds = body.ads && typeof body.ads === "object" ? body.ads : undefined;
   const currentAds = current.ads ?? DEFAULT_SITE_SETTINGS.ads!;
   let nextAds = currentAds;
-  if (rawAds) {
-    let safeCtaUrl = currentAds.ctaUrl;
-    if (typeof rawAds.ctaUrl === "string") {
-      const trimmedUrl = rawAds.ctaUrl.trim().slice(0, 300);
-      if (!trimmedUrl) {
-        safeCtaUrl = "";
-      } else {
-        try {
-          const parsedUrl = new URL(trimmedUrl);
-          if (parsedUrl.protocol === "https:" || parsedUrl.protocol === "mailto:") {
-            safeCtaUrl = trimmedUrl;
-          }
-        } catch {
-          // ignore invalid url
-        }
+
+  const sanitizeAdCtaUrl = (raw: unknown, fallback: string): string => {
+    if (typeof raw !== "string") return fallback;
+    const trimmed = raw.trim().slice(0, 300);
+    if (!trimmed) return "";
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "https:" || parsed.protocol === "mailto:") {
+        return trimmed;
+      }
+    } catch {
+      // ignore invalid url
+    }
+    return fallback;
+  };
+
+  const sanitizeAdImageUrl = (raw: unknown, fallback: string): string => {
+    if (typeof raw !== "string") return fallback;
+    const trimmed = raw.trim();
+    if (!trimmed) return "";
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) {
+      return trimmed.length <= 450_000 ? trimmed : fallback;
+    }
+    if (trimmed.length <= 500) {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol === "https:") return trimmed;
+      } catch {
+        // ignore invalid url
       }
     }
+    return fallback;
+  };
 
-    let safeImageUrl = currentAds.imageUrl ?? "";
-    if (typeof rawAds.imageUrl === "string") {
-      const trimmedImg = rawAds.imageUrl.trim();
-      if (!trimmedImg) {
-        safeImageUrl = "";
-      } else if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmedImg)) {
-        if (trimmedImg.length <= 450_000) {
-          safeImageUrl = trimmedImg;
-        }
-      } else if (trimmedImg.length <= 500) {
-        try {
-          const parsedImg = new URL(trimmedImg);
-          if (parsedImg.protocol === "https:") {
-            safeImageUrl = trimmedImg;
-          }
-        } catch {
-          // ignore invalid url
-        }
-      }
+  const sanitizeAdItem = (raw: unknown, fallbackIdx: number): SponsorAdItem | null => {
+    if (!raw || typeof raw !== "object") return null;
+    const r = raw as Partial<SponsorAdItem>;
+    const rawId = typeof r.id === "string" ? r.id.trim().slice(0, 48) : "";
+    return {
+      id: rawId || `ad_${fallbackIdx + 1}`,
+      name: typeof r.name === "string" ? r.name.trim().slice(0, 60) : "",
+      enabled: typeof r.enabled === "boolean" ? r.enabled : true,
+      format: r.format === "image" ? "image" : "text",
+      imageUrl: sanitizeAdImageUrl(r.imageUrl, ""),
+      imageAlt: typeof r.imageAlt === "string" ? r.imageAlt.trim().slice(0, 120) : "",
+      imageFit: r.imageFit === "contain" ? "contain" : "cover",
+      badge:
+        typeof r.badge === "string" && r.badge.trim()
+          ? r.badge.trim().slice(0, 24)
+          : "Ad",
+      headline: typeof r.headline === "string" ? r.headline.trim().slice(0, 120) : "",
+      body: typeof r.body === "string" ? r.body.trim().slice(0, 180) : "",
+      ctaText:
+        typeof r.ctaText === "string" && r.ctaText.trim()
+          ? r.ctaText.trim().slice(0, 32)
+          : "OPEN",
+      ctaUrl: sanitizeAdCtaUrl(r.ctaUrl, ""),
+    };
+  };
+
+  if (rawAds) {
+    const safeCtaUrl = sanitizeAdCtaUrl(rawAds.ctaUrl, currentAds.ctaUrl);
+    const safeImageUrl = sanitizeAdImageUrl(rawAds.imageUrl, currentAds.imageUrl ?? "");
+    let nextItems = currentAds.items ?? [];
+    if (Array.isArray(rawAds.items)) {
+      nextItems = rawAds.items
+        .slice(0, 25)
+        .map((item, idx) => sanitizeAdItem(item, idx))
+        .filter((item): item is SponsorAdItem => item !== null);
     }
 
     nextAds = {
       enabled: typeof rawAds.enabled === "boolean" ? rawAds.enabled : currentAds.enabled,
-      format: rawAds.format === "image" ? "image" : rawAds.format === "text" ? "text" : (currentAds.format ?? "text"),
+      format:
+        rawAds.format === "image"
+          ? "image"
+          : rawAds.format === "text"
+          ? "text"
+          : currentAds.format ?? "text",
       imageUrl: safeImageUrl,
       imageAlt:
         typeof rawAds.imageAlt === "string"
           ? rawAds.imageAlt.trim().slice(0, 120)
-          : (currentAds.imageAlt ?? ""),
+          : currentAds.imageAlt ?? "",
       imageFit:
         rawAds.imageFit === "contain"
           ? "contain"
           : rawAds.imageFit === "cover"
           ? "cover"
-          : (currentAds.imageFit ?? "cover"),
+          : currentAds.imageFit ?? "cover",
       badge:
         typeof rawAds.badge === "string" && rawAds.badge.trim()
           ? rawAds.badge.trim().slice(0, 24)
-          : (currentAds.badge || "Ad"),
+          : currentAds.badge || "Ad",
       headline:
         typeof rawAds.headline === "string"
           ? rawAds.headline.trim().slice(0, 120)
@@ -171,8 +208,9 @@ export async function PATCH(req: Request) {
       ctaText:
         typeof rawAds.ctaText === "string" && rawAds.ctaText.trim()
           ? rawAds.ctaText.trim().slice(0, 32)
-          : (currentAds.ctaText || "OPEN"),
+          : currentAds.ctaText || "OPEN",
       ctaUrl: safeCtaUrl,
+      items: nextItems,
     };
   }
 

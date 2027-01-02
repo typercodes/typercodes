@@ -157,6 +157,21 @@ export interface AdPlacementPrefs {
   sidebar: boolean;
 }
 
+export interface SponsorAdItem {
+  id: string;
+  name: string;
+  enabled: boolean;
+  format: "text" | "image";
+  imageUrl: string;
+  imageAlt: string;
+  imageFit: "cover" | "contain";
+  badge: string;
+  headline: string;
+  body: string;
+  ctaText: string;
+  ctaUrl: string;
+}
+
 export interface SponsorAdConfig {
   enabled: boolean;
   format?: "text" | "image";
@@ -168,6 +183,7 @@ export interface SponsorAdConfig {
   body: string;
   ctaText: string;
   ctaUrl: string;
+  items?: SponsorAdItem[];
 }
 export type RandomThemeMode = "off" | "on" | "favorite" | "light" | "dark" | "custom" | "auto";
 export type CustomBackgroundFit = "cover" | "contain" | "max";

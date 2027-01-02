@@ -1,10 +1,44 @@
 "use client";
 
+import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Play } from "lucide-react";
 import { useApp } from "./AppContext";
+import type { SponsorAdConfig, SponsorAdItem } from "@/lib/types";
 
 export type AdSlotPlacement = "footer" | "results" | "sidebar";
+
+function isCreativeValid(item: Pick<SponsorAdItem, "format" | "imageUrl" | "headline" | "ctaUrl">): boolean {
+  if (item.format === "image") {
+    return Boolean(item.imageUrl?.trim());
+  }
+  return Boolean(item.headline?.trim() && item.ctaUrl?.trim());
+}
+
+function getActiveAds(ad?: SponsorAdConfig): SponsorAdItem[] {
+  if (!ad || ad.enabled === false) return [];
+
+  if (Array.isArray(ad.items) && ad.items.length > 0) {
+    return ad.items.filter((item) => item.enabled && isCreativeValid(item));
+  }
+
+  const legacy: SponsorAdItem = {
+    id: "legacy",
+    name: "Sponsor",
+    enabled: ad.enabled,
+    format: ad.format === "image" ? "image" : "text",
+    imageUrl: ad.imageUrl ?? "",
+    imageAlt: ad.imageAlt ?? "",
+    imageFit: ad.imageFit === "contain" ? "contain" : "cover",
+    badge: ad.badge || "Ad",
+    headline: ad.headline || "",
+    body: ad.body || "",
+    ctaText: ad.ctaText || "OPEN",
+    ctaUrl: ad.ctaUrl || "",
+  };
+
+  return isCreativeValid(legacy) ? [legacy] : [];
+}
 
 export function AdSlot({
   placement,
@@ -15,6 +49,17 @@ export function AdSlot({
 }) {
   const pathname = usePathname();
   const { prefs, siteSettings, isTypingActive } = useApp();
+
+  const activeAds = useMemo(() => getActiveAds(siteSettings.ads), [siteSettings.ads]);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+
+  useEffect(() => {
+    if (activeAds.length <= 1) {
+      setSelectedIdx(0);
+      return;
+    }
+    setSelectedIdx(Math.floor(Math.random() * activeAds.length));
+  }, [activeAds.length, pathname]);
 
   if (isTypingActive) return null;
   if (prefs.adsMode === "off") return null;
@@ -29,14 +74,10 @@ export function AdSlot({
     prefs.adsMode === "sellout" || Boolean(placements[placement]);
   if (!enabledForPlacement) return null;
 
-  const ad = siteSettings.ads;
-  const isImageAd = ad?.format === "image" && Boolean(ad.imageUrl?.trim());
-  const hasActiveAd = Boolean(
-    ad?.enabled && (isImageAd || (ad.headline?.trim() && ad.ctaUrl?.trim()))
-  );
+  const chosen = activeAds[selectedIdx % Math.max(1, activeAds.length)];
 
   // Empty / unconfigured ad placeholder matching Monkeytype's dark Ad block
-  if (!hasActiveAd) {
+  if (!chosen) {
     if (placement === "sidebar") {
       return (
         <aside
@@ -62,15 +103,15 @@ export function AdSlot({
     );
   }
 
-  const badge = ad?.badge?.trim() || "Ad";
-  const ctaUrl = ad?.ctaUrl?.trim() || "";
+  const badge = chosen.badge?.trim() || "Ad";
+  const ctaUrl = chosen.ctaUrl?.trim() || "";
   const isExternal = /^https?:\/\//i.test(ctaUrl);
 
   // Full-image banner ad
-  if (isImageAd && ad?.imageUrl) {
-    const imgSrc = ad.imageUrl.trim();
-    const imgAlt = ad.imageAlt?.trim() || "Sponsor advertisement";
-    const imgFitClass = ad.imageFit === "contain" ? "object-contain" : "object-cover";
+  if (chosen.format === "image" && chosen.imageUrl?.trim()) {
+    const imgSrc = chosen.imageUrl.trim();
+    const imgAlt = chosen.imageAlt?.trim() || "Sponsor advertisement";
+    const imgFitClass = chosen.imageFit === "contain" ? "object-contain" : "object-cover";
     const inner = (
       <>
         <img
@@ -108,9 +149,9 @@ export function AdSlot({
     );
   }
 
-  const headline = ad!.headline.trim();
-  const body = ad?.body?.trim() || "";
-  const ctaText = ad?.ctaText?.trim() || "OPEN";
+  const headline = chosen.headline.trim();
+  const body = chosen.body?.trim() || "";
+  const ctaText = chosen.ctaText?.trim() || "OPEN";
 
   if (placement === "sidebar") {
     return (

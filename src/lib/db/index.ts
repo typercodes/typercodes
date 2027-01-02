@@ -59,6 +59,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
     body: "",
     ctaText: "OPEN",
     ctaUrl: "",
+    items: [],
   },
 };
 
