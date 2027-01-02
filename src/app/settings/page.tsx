@@ -140,7 +140,6 @@ type GroupId =
   | "appearance"
   | "theme"
   | "hide"
-  | "account"
   | "danger";
 
 const GROUPS: Array<{ id: GroupId; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }> = [
@@ -151,7 +150,6 @@ const GROUPS: Array<{ id: GroupId; label: string; icon: React.ComponentType<{ si
   { id: "appearance", label: "appearance", icon: Palette },
   { id: "theme", label: "theme", icon: Paintbrush },
   { id: "hide", label: "hide elements", icon: EyeOff },
-  { id: "account", label: "account", icon: User },
   { id: "danger", label: "danger zone", icon: TriangleAlert },
 ];
 
@@ -454,7 +452,6 @@ function SettingsContent() {
     appearance: true,
     theme: true,
     hide: true,
-    account: true,
     danger: true,
   });
 
@@ -692,23 +689,7 @@ function SettingsContent() {
     }
   };
 
-  // Profile state
-  const [bio, setBio] = useState(user?.bio ?? "");
-  const [githubHandle, setGithubHandle] = useState(user?.githubHandle ?? "");
-  const [profileSaving, setProfileSaving] = useState(false);
-  const [profileStatus, setProfileStatus] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-
-  // Security state
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [passwordSaving, setPasswordSaving] = useState(false);
-  const [passwordStatus, setPasswordStatus] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
-  const [activeSessions, setActiveSessions] = useState<number | null>(null);
-  const [sessionStatus, setSessionStatus] = useState<string | null>(null);
-
   // Data state
-  const [confirmClearStep, setConfirmClearStep] = useState(false);
   const [confirmState, setConfirmState] = useState<{
     title: string;
     description: string;
@@ -717,23 +698,7 @@ function SettingsContent() {
     onConfirm: () => Promise<void> | void;
   } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
-  const [dataStatus, setDataStatus] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [configStatus, setConfigStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    setBio(user?.bio ?? "");
-    setGithubHandle(user?.githubHandle ?? "");
-  }, [user?.bio, user?.githubHandle]);
-
-  useEffect(() => {
-    if (!user) return;
-    fetch("/api/account?info=sessions", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ activeSessions?: number }>) : null))
-      .then((d) => {
-        if (d?.activeSessions !== undefined) setActiveSessions(d.activeSessions);
-      })
-      .catch(() => undefined);
-  }, [user]);
 
   const toggleGroup = (id: GroupId) => {
     setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -748,94 +713,6 @@ function SettingsContent() {
 
   const q = search.trim().toLowerCase();
   const match = (...terms: string[]) => !q || terms.some((t) => t.toLowerCase().includes(q));
-
-  const handleSaveProfile = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setProfileStatus(null);
-    setProfileSaving(true);
-    try {
-      const res = await fetch("/api/account", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bio, githubHandle }),
-      });
-      const j = (await res.json().catch(() => ({}))) as { user?: PublicUser; error?: string };
-      if (!res.ok) {
-        setProfileStatus({ kind: "err", text: j.error || "Could not save profile." });
-        return;
-      }
-      if (j.user) setUser(j.user);
-      setProfileStatus({ kind: "ok", text: "Profile saved." });
-    } catch {
-      setProfileStatus({ kind: "err", text: "Network error while saving profile." });
-    } finally {
-      setProfileSaving(false);
-    }
-  };
-
-  const handleUpdatePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPasswordStatus(null);
-    if (newPassword.length < 8) {
-      setPasswordStatus({ kind: "err", text: "New password must be at least 8 characters." });
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordStatus({ kind: "err", text: "New passwords do not match." });
-      return;
-    }
-    setPasswordSaving(true);
-    try {
-      const res = await fetch("/api/account", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      const j = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setPasswordStatus({ kind: "err", text: j.error || "Could not update password." });
-        return;
-      }
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      setPasswordStatus({ kind: "ok", text: "Password updated." });
-    } catch {
-      setPasswordStatus({ kind: "err", text: "Network error while updating password." });
-    } finally {
-      setPasswordSaving(false);
-    }
-  };
-
-  const handleRevokeOtherSessions = async () => {
-    setSessionStatus(null);
-    const res = await fetch("/api/account?scope=other-sessions", { method: "DELETE" });
-    const j = (await res.json().catch(() => ({}))) as { revoked?: number };
-    if (res.ok) {
-      const revoked = j.revoked ?? 0;
-      setActiveSessions(1);
-      setSessionStatus(
-        revoked > 0
-          ? `Signed out ${revoked} other device${revoked === 1 ? "" : "s"}.`
-          : "No other active sessions found."
-      );
-    }
-  };
-
-  const handleClearHistory = async () => {
-    setDataStatus(null);
-    const res = await fetch("/api/account?scope=history", { method: "DELETE" });
-    const j = (await res.json().catch(() => ({}))) as { deleted?: number };
-    setConfirmClearStep(false);
-    if (res.ok) {
-      setDataStatus({
-        kind: "ok",
-        text: `Cleared ${j.deleted ?? 0} saved test result${j.deleted === 1 ? "" : "s"}.`,
-      });
-    } else {
-      setDataStatus({ kind: "err", text: "Could not clear test history." });
-    }
-  };
 
   const handleExportConfigCode = async () => {
     try {
@@ -3079,18 +2956,18 @@ function SettingsContent() {
         </SettingRow>
       </AccordionGroup>
 
-      {/* 8. ACCOUNT & DATA */}
+      {/* 8. DANGER ZONE & PRESETS */}
       <AccordionGroup
-        id="account"
-        label="account"
-        open={Boolean(q) || openGroups.account}
-        onToggle={() => toggleGroup("account")}
+        id="danger"
+        label="danger zone"
+        open={Boolean(q) || openGroups.danger}
+        onToggle={() => toggleGroup("danger")}
       >
         <SettingRow
           icon={<Database size={13} />}
           title="shareable preset / config"
           description="Copy a compact preset code or raw JSON for your entire typer.codes settings, or paste one to apply instantly."
-          visible={match("export", "import", "config", "preset", "code", "json", "account")}
+          visible={match("export", "import", "config", "preset", "code", "json")}
         >
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap gap-2">
@@ -3121,188 +2998,18 @@ function SettingsContent() {
           </div>
         </SettingRow>
 
-        {!user ? (
-          <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <div className="text-sm text-[var(--text)]">sign in to sync settings &amp; manage account</div>
-              <p className="text-xs text-[var(--sub)] mt-0.5">
-                All typing settings above are saved automatically in this browser.
-              </p>
-            </div>
-            <Link href="/login?next=/settings" className="tc-btn-primary text-xs py-2 shrink-0">
-              sign in
-            </Link>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-5">
-            {/* Public Profile */}
-            <form
-              onSubmit={handleSaveProfile}
-              className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm text-[var(--text)]">
-                  <User size={14} className="text-[var(--main)]" />
-                  <span>public profile</span>
-                </div>
-                <Link
-                  href={`/u/${encodeURIComponent(user.username)}`}
-                  className="inline-flex items-center gap-1.5 text-xs text-[var(--main)] hover:underline"
-                >
-                  view profile
-                  <ExternalLink size={12} />
-                </Link>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  value={user.username}
-                  disabled
-                  className="tc-input bg-[var(--bg)] opacity-60 cursor-not-allowed text-xs"
-                />
-                <input
-                  type="text"
-                  value={githubHandle}
-                  onChange={(e) => setGithubHandle(e.target.value.replace(/^@/, ""))}
-                  placeholder="github handle (without @)"
-                  className="tc-input bg-[var(--bg)] text-xs"
-                />
-              </div>
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value.slice(0, 220))}
-                rows={2}
-                placeholder="Short bio..."
-                className="tc-input bg-[var(--bg)] text-xs resize-y"
-              />
-              <div className="flex items-center justify-between gap-3">
-                <span
-                  className={`text-xs ${
-                    profileStatus?.kind === "ok" ? "text-[var(--main)]" : "text-[var(--error)]"
-                  }`}
-                >
-                  {profileStatus?.text ?? ""}
-                </span>
-                <button type="submit" disabled={profileSaving} className="tc-btn-primary text-xs py-2">
-                  {profileSaving ? "saving..." : "save profile"}
-                </button>
-              </div>
-            </form>
+        <SettingRow
+          icon={<User size={13} />}
+          title="account settings"
+          description="Manage your profile identity, Discord roles, privacy controls, password, sessions, and test history on the dedicated account page."
+          visible={match("account", "discord", "password", "history", "privacy")}
+        >
+          <Link href="/account-settings" className="tc-mt-btn w-full py-2 text-xs">
+            <span>open account settings</span>
+            <ExternalLink size={12} />
+          </Link>
+        </SettingRow>
 
-            {/* Password */}
-            <form
-              onSubmit={handleUpdatePassword}
-              className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col gap-3.5"
-            >
-              <div className="flex items-center gap-2 text-sm text-[var(--text)]">
-                <Shield size={14} className="text-[var(--main)]" />
-                <span>security</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <input
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="current password"
-                  required
-                  autoComplete="current-password"
-                  className="tc-input bg-[var(--bg)] text-xs"
-                />
-                <input
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="new password (min 8)"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  className="tc-input bg-[var(--bg)] text-xs"
-                />
-                <input
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="confirm new password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  className="tc-input bg-[var(--bg)] text-xs"
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span
-                  className={`text-xs ${
-                    passwordStatus?.kind === "ok" ? "text-[var(--main)]" : "text-[var(--error)]"
-                  }`}
-                >
-                  {passwordStatus?.text ?? ""}
-                </span>
-                <button type="submit" disabled={passwordSaving} className="tc-btn-primary text-xs py-2">
-                  {passwordSaving ? "updating..." : "update password"}
-                </button>
-              </div>
-            </form>
-
-            {/* Sessions & History Export */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="text-sm text-[var(--text)]">active sessions</div>
-                  <p className="text-xs text-[var(--sub)] mt-0.5">
-                    {activeSessions === null
-                      ? "checking..."
-                      : `${activeSessions} active session${activeSessions === 1 ? "" : "s"}`}
-                  </p>
-                  {sessionStatus && <p className="text-xs text-[var(--main)] mt-1">{sessionStatus}</p>}
-                </div>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setConfirmState({
-                      title: "sign out other devices?",
-                      description:
-                        "Every other active session on your account will be revoked immediately. This device will stay signed in.",
-                      confirmLabel: "sign out others",
-                      danger: true,
-                      onConfirm: handleRevokeOtherSessions,
-                    })
-                  }
-                  className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2 w-fit"
-                >
-                  sign out other devices
-                </button>
-              </div>
-
-              <div className="rounded-xl bg-[var(--bg-alt)] p-5 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="text-sm text-[var(--text)]">export history</div>
-                  <p className="text-xs text-[var(--sub)] mt-0.5">
-                    Download your test results and Syntax DNA data.
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <a href="/api/account?export=json" className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2">
-                    <Download size={13} />
-                    <span>json</span>
-                  </a>
-                  <a href="/api/account?export=csv" className="tc-mt-btn bg-[var(--bg)] hover:bg-[var(--text)] hover:text-[var(--bg)] text-xs py-2">
-                    <Download size={13} />
-                    <span>csv</span>
-                  </a>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </AccordionGroup>
-
-      {/* 8. DANGER ZONE */}
-      <AccordionGroup
-        id="danger"
-        label="danger zone"
-        open={Boolean(q) || openGroups.danger}
-        onToggle={() => toggleGroup("danger")}
-      >
         <SettingRow
           icon={<RotateCcw size={13} />}
           title="reset settings"
@@ -3315,7 +3022,7 @@ function SettingsContent() {
               setConfirmState({
                 title: "reset all settings?",
                 description:
-                  "This restores every typing, caret, sound, and theme preference back to default values.",
+                  "Every typing, caret, sound, and theme preference will be restored to default values.",
                 confirmLabel: "reset settings",
                 danger: true,
                 onConfirm: () => {
@@ -3329,45 +3036,6 @@ function SettingsContent() {
             <span>reset settings</span>
           </button>
         </SettingRow>
-
-        {user && (
-          <SettingRow
-            icon={<Trash2 size={13} />}
-            title="clear test history"
-            description="Permanently delete all saved typing results, streaks, and Syntax DNA history."
-            visible={match("clear", "delete", "history", "danger")}
-          >
-            <div className="flex flex-col gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDataStatus(null);
-                    setConfirmState({
-                      title: "clear test history?",
-                      description:
-                        "Permanently delete all saved typing results, personal bests, streaks, and Syntax DNA history for your account.",
-                      confirmLabel: "clear history",
-                      danger: true,
-                      onConfirm: handleClearHistory,
-                    });
-                  }}
-                  className="tc-mt-btn w-full py-2 text-xs text-[var(--error)] hover:bg-[var(--error)] hover:text-white"
-                >
-                  <Trash2 size={13} />
-                  <span>clear test history</span>
-                </button>
-              {dataStatus && (
-                <span
-                  className={`text-xs ${
-                    dataStatus.kind === "ok" ? "text-[var(--main)]" : "text-[var(--error)]"
-                  }`}
-                >
-                  {dataStatus.text}
-                </span>
-              )}
-            </div>
-          </SettingRow>
-        )}
       </AccordionGroup>
 
       <ScrollToTop />
