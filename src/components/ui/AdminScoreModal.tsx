@@ -288,9 +288,9 @@ export function AdminScoreModal({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-5 items-end gap-2.5">
           <div className="flex flex-col gap-1">
-            <label className="text-[0.68rem] text-[var(--sub)]">wpm</label>
+            <label className="text-[0.68rem] text-[var(--sub)] whitespace-nowrap">wpm</label>
             <input
               type="number"
               step="0.1"
@@ -303,7 +303,7 @@ export function AdminScoreModal({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[0.68rem] text-[var(--sub)]">raw wpm</label>
+            <label className="text-[0.68rem] text-[var(--sub)] whitespace-nowrap">raw wpm</label>
             <input
               type="number"
               step="0.1"
@@ -315,7 +315,7 @@ export function AdminScoreModal({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[0.68rem] text-[var(--sub)]">accuracy %</label>
+            <label className="text-[0.68rem] text-[var(--sub)] whitespace-nowrap">accuracy %</label>
             <input
               type="number"
               step="0.1"
@@ -328,7 +328,7 @@ export function AdminScoreModal({
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label className="text-[0.68rem] text-[var(--sub)]">consistency %</label>
+            <label className="text-[0.68rem] text-[var(--sub)] whitespace-nowrap">consist. %</label>
             <input
               type="number"
               step="0.1"
@@ -340,7 +340,7 @@ export function AdminScoreModal({
             />
           </div>
           <div className="flex flex-col gap-1 col-span-2 sm:col-span-1">
-            <label className="text-[0.68rem] text-[var(--sub)]">duration (s)</label>
+            <label className="text-[0.68rem] text-[var(--sub)] whitespace-nowrap">duration (s)</label>
             <input
               type="number"
               step="1"
