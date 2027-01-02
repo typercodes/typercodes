@@ -17,6 +17,7 @@ export async function GET(req: Request) {
 
     const q = (sp.get("q") || "").trim().slice(0, 64);
     const userId = (sp.get("userId") || "").trim();
+    const guestId = (sp.get("guestId") || "").trim();
     const rawLang = (sp.get("language") || "all").toLowerCase();
     const language = rawLang !== "all" && isValidLanguage(rawLang) ? rawLang : "all";
     const rawMode = (sp.get("mode") || "all").toLowerCase();
@@ -34,6 +35,10 @@ export async function GET(req: Request) {
     if (userId) {
       conds.push("r.user_id = ?");
       params.push(userId);
+    }
+    if (guestId) {
+      conds.push("r.guest_id = ?");
+      params.push(guestId);
     }
     if (q) {
       conds.push(
@@ -81,7 +86,58 @@ export async function GET(req: Request) {
       [...params, limit]
     );
 
+    let guestSummary: {
+      totalTests: number;
+      cleanTests: number;
+      flaggedTests: number;
+      avgWpm: number;
+      bestWpm: number;
+      avgAccuracy: number;
+      totalTimeSec: number;
+      firstSeen: string | null;
+      lastSeen: string | null;
+    } | null = null;
+
+    if (guestId) {
+      const agg = await db.first<{
+        total_tests: number;
+        clean_tests: number;
+        flagged_tests: number;
+        avg_wpm: number;
+        best_wpm: number;
+        avg_acc: number;
+        total_time_sec: number;
+        first_seen: string | null;
+        last_seen: string | null;
+      }>(
+        `SELECT COUNT(*) AS total_tests,
+                SUM(CASE WHEN is_flagged = 0 THEN 1 ELSE 0 END) AS clean_tests,
+                SUM(CASE WHEN is_flagged = 1 THEN 1 ELSE 0 END) AS flagged_tests,
+                COALESCE(AVG(CASE WHEN is_flagged = 0 THEN wpm END), 0) AS avg_wpm,
+                COALESCE(MAX(CASE WHEN is_flagged = 0 THEN wpm END), 0) AS best_wpm,
+                COALESCE(AVG(CASE WHEN is_flagged = 0 THEN accuracy END), 0) AS avg_acc,
+                COALESCE(SUM(duration_sec), 0) AS total_time_sec,
+                MIN(created_at) AS first_seen,
+                MAX(created_at) AS last_seen
+         FROM test_results
+         WHERE guest_id = ?`,
+        [guestId]
+      );
+      guestSummary = {
+        totalTests: Number(agg?.total_tests ?? 0),
+        cleanTests: Number(agg?.clean_tests ?? 0),
+        flaggedTests: Number(agg?.flagged_tests ?? 0),
+        avgWpm: Math.round(Number(agg?.avg_wpm ?? 0) * 10) / 10,
+        bestWpm: Math.round(Number(agg?.best_wpm ?? 0) * 10) / 10,
+        avgAccuracy: Math.round(Number(agg?.avg_acc ?? 0) * 10) / 10,
+        totalTimeSec: Math.round(Number(agg?.total_time_sec ?? 0)),
+        firstSeen: agg?.first_seen ? String(agg.first_seen) : null,
+        lastSeen: agg?.last_seen ? String(agg.last_seen) : null,
+      };
+    }
+
     return NextResponse.json({
+      ...(guestSummary ? { guestSummary } : {}),
       results: rows.map((r) => ({
         id: String(r.id),
         userId: r.user_id ? String(r.user_id) : null,

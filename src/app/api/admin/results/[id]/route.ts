@@ -49,6 +49,7 @@ export async function GET(
   }
 
   const userId = row.user_id ? String(row.user_id) : null;
+  const guestId = row.guest_id ? String(row.guest_id) : null;
   let player: {
     id: string;
     username: string;
@@ -109,6 +110,63 @@ export async function GET(
       role: row.user_role ? String(row.user_role) : "user",
       isBanned: Boolean(row.is_banned),
       createdAt: row.user_created_at ? String(row.user_created_at) : "",
+      cleanTests: Number(aggRow?.clean_tests ?? 0),
+      cleanAvgWpm: Math.round(Number(aggRow?.avg_wpm ?? 0) * 10) / 10,
+      cleanBestWpm: Math.round(Number(aggRow?.best_wpm ?? 0) * 10) / 10,
+      cleanAvgAcc: Math.round(Number(aggRow?.avg_acc ?? 0) * 10) / 10,
+      flaggedCount: Number(flaggedRow?.c ?? 0),
+      recentClean: recentRows.map((rr) => ({
+        id: String(rr.id),
+        language: String(rr.language),
+        mode: String(rr.mode),
+        subMode: String(rr.sub_mode),
+        wpm: Number(rr.wpm),
+        accuracy: Number(rr.accuracy),
+        consistency: Number(rr.consistency),
+        durationSec: Number(rr.duration_sec),
+        createdAt: String(rr.created_at),
+      })),
+    };
+  } else if (guestId) {
+    const [aggRow, flaggedRow, firstRow, recentRows] = await Promise.all([
+      db.first<{
+        clean_tests: number;
+        avg_wpm: number;
+        best_wpm: number;
+        avg_acc: number;
+      }>(
+        `SELECT COUNT(*) AS clean_tests,
+                COALESCE(AVG(wpm), 0) AS avg_wpm,
+                COALESCE(MAX(wpm), 0) AS best_wpm,
+                COALESCE(AVG(accuracy), 0) AS avg_acc
+         FROM test_results
+         WHERE guest_id = ? AND is_flagged = 0`,
+        [guestId]
+      ),
+      db.first<{ c: number }>(
+        "SELECT COUNT(*) AS c FROM test_results WHERE guest_id = ? AND is_flagged = 1",
+        [guestId]
+      ),
+      db.first<{ first_seen: string | null }>(
+        "SELECT MIN(created_at) AS first_seen FROM test_results WHERE guest_id = ?",
+        [guestId]
+      ),
+      db.all<Record<string, unknown>>(
+        `SELECT id, language, mode, sub_mode, wpm, accuracy, consistency, duration_sec, created_at
+         FROM test_results
+         WHERE guest_id = ? AND is_flagged = 0 AND id != ?
+         ORDER BY created_at DESC
+         LIMIT 6`,
+        [guestId, id]
+      ),
+    ]);
+
+    player = {
+      id: guestId,
+      username: `guest#${guestId}`,
+      role: "guest",
+      isBanned: false,
+      createdAt: firstRow?.first_seen ? String(firstRow.first_seen) : "",
       cleanTests: Number(aggRow?.clean_tests ?? 0),
       cleanAvgWpm: Math.round(Number(aggRow?.avg_wpm ?? 0) * 10) / 10,
       cleanBestWpm: Math.round(Number(aggRow?.best_wpm ?? 0) * 10) / 10,

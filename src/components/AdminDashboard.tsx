@@ -112,6 +112,7 @@ type TabId = AdminTabId;
 interface AdminResultRow {
   id: string;
   userId?: string | null;
+  guestId?: string | null;
   username: string;
   isGuest: boolean;
   language: string;
@@ -209,6 +210,7 @@ interface OverviewData {
   recentTests: Array<{
     id: string;
     username: string;
+    guestId?: string | null;
     isGuest: boolean;
     language: string;
     mode: string;
@@ -542,6 +544,20 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   const [annStartsAt, setAnnStartsAt] = useState("");
   const [annEndsAt, setAnnEndsAt] = useState("");
   const [selectedFlagged, setSelectedFlagged] = useState<string[]>([]);
+  const [guestHistoryId, setGuestHistoryId] = useState<string | null>(null);
+  const [guestHistoryLoading, setGuestHistoryLoading] = useState(false);
+  const [guestHistoryRuns, setGuestHistoryRuns] = useState<AdminResultRow[]>([]);
+  const [guestHistorySummary, setGuestHistorySummary] = useState<{
+    totalTests: number;
+    cleanTests: number;
+    flaggedTests: number;
+    avgWpm: number;
+    bestWpm: number;
+    avgAccuracy: number;
+    totalTimeSec: number;
+    firstSeen: string | null;
+    lastSeen: string | null;
+  } | null>(null);
 
   // GitHub source form state
   const [srcLang, setSrcLang] = useState<LanguageId>("typescript");
@@ -596,6 +612,39 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
       setOverviewLoading(false);
     }
   }, [countryFilter, deviceFilter, excludeAdmin, langFilter, playerFilter, range]);
+
+  const openGuestHistory = useCallback(async (gid: string) => {
+    setGuestHistoryId(gid);
+    setGuestHistoryLoading(true);
+    setGuestHistoryRuns([]);
+    setGuestHistorySummary(null);
+    try {
+      const res = await fetch(
+        `/api/admin/results?guestId=${encodeURIComponent(gid)}&limit=100`,
+        { cache: "no-store" }
+      );
+      if (res.ok) {
+        const data = await safeJson<{
+          results?: AdminResultRow[];
+          guestSummary?: {
+            totalTests: number;
+            cleanTests: number;
+            flaggedTests: number;
+            avgWpm: number;
+            bestWpm: number;
+            avgAccuracy: number;
+            totalTimeSec: number;
+            firstSeen: string | null;
+            lastSeen: string | null;
+          };
+        }>(res, {});
+        setGuestHistoryRuns(data.results ?? []);
+        setGuestHistorySummary(data.guestSummary ?? null);
+      }
+    } finally {
+      setGuestHistoryLoading(false);
+    }
+  }, []);
 
   const loadAnnouncements = useCallback(async () => {
     const res = await fetch("/api/admin/announcements", { cache: "no-store" });
@@ -2456,17 +2505,31 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                             }
                           >
                             <td className="py-2 pl-2 pr-3 whitespace-nowrap">
-                              <span
-                                className={
-                                  r.isFlagged
-                                    ? "text-[var(--error)]"
-                                    : r.isGuest
-                                    ? "text-[var(--sub)]"
-                                    : "text-[var(--text)]"
-                                }
-                              >
-                                {r.username}
-                              </span>
+                              {r.isGuest && r.guestId ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void openGuestHistory(r.guestId!)}
+                                  className={`cursor-pointer hover:underline ${
+                                    r.isFlagged
+                                      ? "text-[var(--error)]"
+                                      : "text-[var(--sub)] hover:text-[var(--main)]"
+                                  }`}
+                                >
+                                  {r.username}
+                                </button>
+                              ) : (
+                                <span
+                                  className={
+                                    r.isFlagged
+                                      ? "text-[var(--error)]"
+                                      : r.isGuest
+                                      ? "text-[var(--sub)]"
+                                      : "text-[var(--text)]"
+                                  }
+                                >
+                                  {r.username}
+                                </span>
+                              )}
                             </td>
                             <td
                               className={`py-2 pr-3 ${
@@ -3003,17 +3066,31 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
                           }
                         >
                           <td className="py-2.5 px-4 whitespace-nowrap">
-                            <span
-                              className={
-                                r.isFlagged
-                                  ? "text-[var(--error)]"
-                                  : r.isGuest
-                                  ? "text-[var(--sub)]"
-                                  : "text-[var(--text)]"
-                              }
-                            >
-                              {r.username}
-                            </span>
+                            {r.isGuest && r.guestId ? (
+                              <button
+                                type="button"
+                                onClick={() => void openGuestHistory(r.guestId!)}
+                                className={`cursor-pointer hover:underline ${
+                                  r.isFlagged
+                                    ? "text-[var(--error)]"
+                                    : "text-[var(--sub)] hover:text-[var(--main)]"
+                                }`}
+                              >
+                                {r.username}
+                              </button>
+                            ) : (
+                              <span
+                                className={
+                                  r.isFlagged
+                                    ? "text-[var(--error)]"
+                                    : r.isGuest
+                                    ? "text-[var(--sub)]"
+                                    : "text-[var(--text)]"
+                                }
+                              >
+                                {r.username}
+                              </span>
+                            )}
                             {r.isFlagged && (
                               <span className="ml-2 px-1.5 py-0.5 rounded bg-[var(--error)]/20 text-[var(--error)] text-[0.62rem]">
                                 flagged
@@ -5638,6 +5715,134 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
               >
                 flag result
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {guestHistoryId && (
+        <div
+          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          onClick={() => setGuestHistoryId(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl rounded-xl bg-[var(--bg)] p-5 flex flex-col gap-4 max-h-[82vh]"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-sm text-[var(--text)] font-medium">
+                  guest#{guestHistoryId}
+                </h3>
+                <p className="text-[0.7rem] text-[var(--sub)]">
+                  {guestHistorySummary?.firstSeen
+                    ? `first seen ${new Date(guestHistorySummary.firstSeen).toLocaleDateString()} · last seen ${new Date(guestHistorySummary.lastSeen || guestHistorySummary.firstSeen).toLocaleString()}`
+                    : "guest session history"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuestHistoryId(null)}
+                className="tc-btn-subtle text-xs py-1.5 px-3"
+              >
+                close
+              </button>
+            </div>
+
+            {guestHistorySummary && (
+              <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 rounded-lg bg-[var(--bg-alt)] p-3 text-xs">
+                <div>
+                  <div className="text-[0.65rem] text-[var(--sub)]">runs</div>
+                  <div className="text-[var(--text)] tabular-nums">{guestHistorySummary.totalTests}</div>
+                </div>
+                <div>
+                  <div className="text-[0.65rem] text-[var(--sub)]">best wpm</div>
+                  <div className="text-[var(--main)] tabular-nums">{guestHistorySummary.bestWpm}</div>
+                </div>
+                <div>
+                  <div className="text-[0.65rem] text-[var(--sub)]">avg wpm</div>
+                  <div className="text-[var(--text)] tabular-nums">{guestHistorySummary.avgWpm}</div>
+                </div>
+                <div>
+                  <div className="text-[0.65rem] text-[var(--sub)]">avg acc</div>
+                  <div className="text-[var(--text)] tabular-nums">{guestHistorySummary.avgAccuracy}%</div>
+                </div>
+                <div>
+                  <div className="text-[0.65rem] text-[var(--sub)]">time</div>
+                  <div className="text-[var(--text)] tabular-nums">{guestHistorySummary.totalTimeSec}s</div>
+                </div>
+                <div>
+                  <div className="text-[0.65rem] text-[var(--sub)]">flagged</div>
+                  <div className={`tabular-nums ${guestHistorySummary.flaggedTests > 0 ? "text-[var(--error)]" : "text-[var(--text)]"}`}>
+                    {guestHistorySummary.flaggedTests}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <div className="overflow-y-auto overflow-x-auto flex-1">
+              {guestHistoryLoading ? (
+                <p className="text-xs text-[var(--sub)] py-6 text-center">loading guest runs...</p>
+              ) : guestHistoryRuns.length === 0 ? (
+                <p className="text-xs text-[var(--sub)] py-6 text-center">no runs recorded for this guest ID.</p>
+              ) : (
+                <table className="w-full text-xs">
+                  <thead className="text-[0.66rem] text-[var(--sub)] border-b border-[var(--bg-alt)]">
+                    <tr>
+                      <th className="text-left py-2 pr-3 font-normal">lang</th>
+                      <th className="text-left py-2 pr-3 font-normal">mode</th>
+                      <th className="text-right py-2 pr-3 font-normal">wpm</th>
+                      <th className="text-right py-2 pr-3 font-normal">acc</th>
+                      <th className="text-right py-2 pr-3 font-normal">when</th>
+                      <th className="text-right py-2 font-normal"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {guestHistoryRuns.map((run) => (
+                      <tr
+                        key={run.id}
+                        className={
+                          run.isFlagged
+                            ? "bg-[var(--error)]/14 border-b border-[var(--error)]/20 last:border-b-0"
+                            : "border-b border-[var(--bg-alt)] last:border-b-0"
+                        }
+                      >
+                        <td className={`py-2 pr-3 ${run.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"}`}>
+                          {run.language}
+                        </td>
+                        <td className={`py-2 pr-3 ${run.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"}`}>
+                          {run.mode} {run.subMode !== run.mode ? run.subMode : ""}
+                        </td>
+                        <td className={`py-2 pr-3 text-right tabular-nums ${run.isFlagged ? "text-[var(--error)]" : "text-[var(--main)]"}`}>
+                          {Math.round(run.wpm)}
+                        </td>
+                        <td className={`py-2 pr-3 text-right tabular-nums ${run.isFlagged ? "text-[var(--error)]" : "text-[var(--text)]"}`}>
+                          {Math.round(run.accuracy)}%
+                        </td>
+                        <td className={`py-2 pr-3 text-right text-[0.66rem] whitespace-nowrap ${run.isFlagged ? "text-[var(--error)]/80" : "text-[var(--sub)]"}`}>
+                          {new Date(run.createdAt).toLocaleString([], {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </td>
+                        <td className="py-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGuestHistoryId(null);
+                              void openResultReview(run.id);
+                            }}
+                            className="text-[0.68rem] text-[var(--sub)] hover:text-[var(--main)] cursor-pointer"
+                          >
+                            inspect
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </div>
           </div>
         </div>
