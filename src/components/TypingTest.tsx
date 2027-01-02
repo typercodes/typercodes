@@ -45,7 +45,7 @@ import { DailyStatusBar } from "./typing/DailyStatusBar";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { applyCustomThemeToDom, applyThemeToDom, getVisibleThemes } from "@/lib/themes";
 import { CODE_FONT_MAP } from "@/lib/fonts";
-import { computeAutoWriteStep, pickNearbyTypo } from "@/lib/autoWrite";
+import { computeAutoWriteStep, computePaceMultiplier, pickNearbyTypo } from "@/lib/autoWrite";
 import {
   applyFunboxTransformsToCode,
   isPracticeOnlyConfig,
@@ -2856,6 +2856,7 @@ export function TypingTest() {
     let cancelled = false;
     let timerId: number | null = null;
     let wavePhase = Math.random() * Math.PI * 2;
+    let runStartPerf: number | null = null;
     let abortPhase: "typing" | "fumbled" | "tabbed" = "typing";
     const queue: Array<
       | { kind: "backspace"; delayMs: number }
@@ -2914,15 +2915,29 @@ export function TypingTest() {
         } else {
           autoWriteHandlersRef.current.processChar(nextAct.ch);
         }
-        timerId = window.setTimeout(tick, nextAct.delayMs);
+        timerId = window.setTimeout(tick, Math.max(12, nextAct.delayMs - 4));
         return;
       }
 
       const idx = typedRef.current.length;
       if (idx >= target.length) return;
+      if (runStartPerf === null) {
+        runStartPerf = performance.now();
+      }
       const targetChar = target[idx]!;
       const prevChar = idx > 0 ? target[idx - 1] : "";
       wavePhase += 0.22;
+
+      const correctChars = computeScoredCharStats(
+        typedRef.current,
+        target,
+        autoInsertedIndicesRef.current
+      ).correct;
+      const paceMultiplier = computePaceMultiplier({
+        targetWpm: cfg.wpm,
+        correctChars,
+        elapsedMs: performance.now() - runStartPerf,
+      });
 
       const step = computeAutoWriteStep({
         targetChar,
@@ -2930,6 +2945,7 @@ export function TypingTest() {
         charIndex: idx,
         config: cfg,
         wavePhase,
+        paceMultiplier,
       });
 
       if (step.typoChar) {
@@ -2944,7 +2960,7 @@ export function TypingTest() {
         autoWriteHandlersRef.current.processChar(targetChar);
       }
 
-      timerId = window.setTimeout(tick, step.delayMs);
+      timerId = window.setTimeout(tick, Math.max(12, step.delayMs - 4));
     };
 
     // Only wait the full hidden countdown on the very first attempt, not after simulated aborts

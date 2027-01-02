@@ -123,3 +123,58 @@ test("humanized mode produces realistic QWERTY typos when accuracy < 100", () =>
   }
   assert.ok(typos >= 5 && typos <= 30, `expected reasonable typo count, got ${typos}`);
 });
+
+test("closed-loop pacing hits target 115.20 WPM even with low accuracy and low consistency", () => {
+  const snippet = "const normalize = (items: number[]) => items.filter((n) => n > 0).map((n) => n * 2);\n".repeat(12);
+  for (const autoCorrectMistakes of [true, false]) {
+    const cfg = {
+      ...aw.DEFAULT_ADMIN_AUTO_WRITE,
+      enabled: true,
+      wpm: 115.2,
+      humanizer: true,
+      consistency: 65,
+      accuracy: 91,
+      autoCorrectMistakes,
+      pauseOnSymbols: true,
+    };
+    const rng = makeSeededRng(autoCorrectMistakes ? 123 : 456);
+    let elapsedMs = 0;
+    let correctChars = 0;
+    let idx = 0;
+    let wavePhase = 0;
+
+    while (elapsedMs < 30_000 && idx < snippet.length) {
+      const targetChar = snippet[idx];
+      const prevChar = idx > 0 ? snippet[idx - 1] : "";
+      wavePhase += 0.22;
+      const paceMultiplier = aw.computePaceMultiplier({
+        targetWpm: cfg.wpm,
+        correctChars,
+        elapsedMs,
+      });
+      const step = aw.computeAutoWriteStep({
+        targetChar,
+        prevChar,
+        charIndex: idx,
+        config: cfg,
+        wavePhase,
+        paceMultiplier,
+        rng,
+      });
+      if (step.typoChar && autoCorrectMistakes) {
+        elapsedMs += step.correctionPauseMs + step.recoveryPauseMs + step.delayMs;
+      } else if (!step.typoChar) {
+        correctChars += 1;
+        elapsedMs += step.delayMs;
+      } else {
+        elapsedMs += step.delayMs;
+      }
+      idx += 1;
+    }
+    const actualWpm = (correctChars / 5) / (elapsedMs / 60_000);
+    assert.ok(
+      Math.abs(actualWpm - 115.2) <= 2.5,
+      `expected ~115.20 WPM (autoCorrect=${autoCorrectMistakes}), got ${actualWpm.toFixed(2)}`
+    );
+  }
+});

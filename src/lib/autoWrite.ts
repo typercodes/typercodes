@@ -140,27 +140,56 @@ export interface AutoWriteStepResult {
   recoveryPauseMs: number;
 }
 
+export function computePaceMultiplier(params: {
+  targetWpm: number;
+  correctChars: number;
+  elapsedMs: number;
+}): number {
+  if (params.elapsedMs < 750 || params.correctChars < 8) return 1;
+  const clampedTarget = Math.max(20, Math.min(450, Number(params.targetWpm) || 115));
+  const actualWpm = (params.correctChars / 5) / (params.elapsedMs / 60_000);
+  if (!Number.isFinite(actualWpm) || actualWpm <= 0) return 1;
+  const ratio = actualWpm / clampedTarget;
+  return Math.max(0.42, Math.min(1.75, Math.pow(ratio, 1.35)));
+}
+
 export function computeAutoWriteStep(params: {
   targetChar: string;
   prevChar?: string;
   charIndex?: number;
   config: AdminAutoWriteConfig;
   wavePhase: number;
+  paceMultiplier?: number;
   rng?: () => number;
 }): AutoWriteStepResult {
   const rng = params.rng ?? Math.random;
   const clampedWpm = Math.max(20, Math.min(450, Number(params.config.wpm) || 115));
   const clampedConsistency = Math.max(40, Math.min(100, Number(params.config.consistency) || 84));
   const clampedAccuracy = Math.max(85, Math.min(100, Number(params.config.accuracy) || 97));
+  const pace = Math.max(0.42, Math.min(1.75, Number(params.paceMultiplier) || 1));
   const baseMs = 60_000 / (clampedWpm * 5);
 
   if (!params.config.humanizer) {
     return {
-      delayMs: Math.max(12, Math.round(baseMs)),
+      delayMs: Math.max(12, Math.round(baseMs * pace)),
       typoChar: null,
       correctionPauseMs: 0,
       recoveryPauseMs: 0,
     };
+  }
+
+  const corrBase = Math.min(190, Math.max(65, baseMs * 1.45));
+  const recBase = Math.min(95, Math.max(35, baseMs * 0.72));
+  const errorProb = clampedAccuracy < 100 ? (100 - clampedAccuracy) / 100 : 0;
+
+  let effectiveBaseMs = baseMs;
+  if (errorProb > 0) {
+    if (params.config.autoCorrectMistakes !== false) {
+      const typoOverheadMs = errorProb * 0.78 * (corrBase + recBase + baseMs);
+      effectiveBaseMs = Math.max(18, baseMs * 0.45, baseMs - typoOverheadMs);
+    } else {
+      effectiveBaseMs = Math.max(18, baseMs * (clampedAccuracy / 100));
+    }
   }
 
   const spread = (100 - clampedConsistency) / 100;
@@ -198,17 +227,17 @@ export function computeAutoWriteStep(params: {
     }
   }
 
-  const delayMs = Math.max(18, Math.round(baseMs * multiplier));
+  const delayMs = Math.max(16, Math.round(effectiveBaseMs * multiplier * pace));
+  const pausePace = Math.max(0.65, Math.min(1.35, pace));
 
   let typoChar: string | null = null;
   let correctionPauseMs = 0;
   let recoveryPauseMs = 0;
   if (clampedAccuracy < 100 && ch !== "\n" && ch !== " ") {
-    const errorProb = (100 - clampedAccuracy) / 100;
     if (rng() < errorProb) {
       typoChar = pickNearbyTypo(ch, rng);
-      correctionPauseMs = Math.round(140 + rng() * 140);
-      recoveryPauseMs = Math.round(70 + rng() * 70);
+      correctionPauseMs = Math.round((corrBase * 0.72 + rng() * corrBase * 0.56) * pausePace);
+      recoveryPauseMs = Math.round((recBase * 0.72 + rng() * recBase * 0.56) * pausePace);
     }
   }
 
