@@ -46,12 +46,12 @@ test("isStandardLeaderboardRun filters custom time durations", () => {
   assert.equal(scoring.isStandardLeaderboardRun("daily", "daily"), true);
 });
 
-test("isLeaderboardEligible enforces minimum 10 minutes typed", () => {
-  assert.equal(scoring.MIN_LEADERBOARD_TIME_SEC, 600);
+test("isLeaderboardEligible enforces minimum 5 minutes typed", () => {
+  assert.equal(scoring.MIN_LEADERBOARD_TIME_SEC, 300);
   assert.equal(scoring.isLeaderboardEligible(0), false);
-  assert.equal(scoring.isLeaderboardEligible(599), false);
-  assert.equal(scoring.isLeaderboardEligible(599.9), false);
-  assert.equal(scoring.isLeaderboardEligible(600), true);
+  assert.equal(scoring.isLeaderboardEligible(299), false);
+  assert.equal(scoring.isLeaderboardEligible(299.9), false);
+  assert.equal(scoring.isLeaderboardEligible(300), true);
   assert.equal(scoring.isLeaderboardEligible(3600), true);
   assert.equal(scoring.formatExactSpeed(73.184, "wpm"), "73.18");
 });
@@ -168,9 +168,9 @@ test("resolveLeaderboardEligibility respects admin include/exclude overrides", (
   assert.equal(scoring.normalizeLeaderboardOverride("invalid"), "auto");
   assert.equal(scoring.normalizeLeaderboardOverride(undefined), "auto");
 
-  // Auto enforces 10-minute minimum
+  // Auto enforces 5-minute minimum
   assert.equal(scoring.resolveLeaderboardEligibility(45, "auto"), false);
-  assert.equal(scoring.resolveLeaderboardEligibility(600, "auto"), true);
+  assert.equal(scoring.resolveLeaderboardEligibility(300, "auto"), true);
 
   // Admin force-include overrides short typing time
   assert.equal(scoring.resolveLeaderboardEligibility(0, "include"), true);

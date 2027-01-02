@@ -648,7 +648,7 @@ export async function getLeaderboardChampionUserId(): Promise<string | null> {
              FROM test_results er
              WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
              GROUP BY er.user_id
-             HAVING SUM(er.duration_sec) >= 600
+             HAVING SUM(er.duration_sec) >= 300
            )
          )
        )

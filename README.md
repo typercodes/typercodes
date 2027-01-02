@@ -28,7 +28,7 @@
 - **102 Built-in Themes & Custom Styling**: Purple-accented `Typer Dark` default, custom hex theme editor, random theme modes, local-only custom backgrounds, and shareable preset codes.
 - **40 Fonts & Mechanical Audio**: Custom font uploads, site-wide UI scaling, and mechanical keyboard sound packs with live hover-to-test preview.
 - **Profiles, Friends & XP Progression**: Dedicated Account Settings, Friends system, 12-month activity heatmap in local time, compact streaks, and ranks up to 400+ WPM.
-- **Anti-Cheat v2 & 10m Leaderboard Gate**: Multi-signal keystroke verification, server-side replay validation, and a 10-minute typing minimum for global leaderboard placement.
+- **Anti-Cheat v2 & 5m Leaderboard Gate**: Multi-signal keystroke verification, server-side replay validation, and a 5-minute typing minimum for global leaderboard placement.
 
 ---
 

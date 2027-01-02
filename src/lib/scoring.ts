@@ -116,7 +116,7 @@ export function calcConsistency(perSecondRaw: number[]): number {
 export const STANDARD_TIME_SUBMODES = ["15", "30", "60", "120"] as const;
 export const STANDARD_LINES_SUBMODES = ["6", "12", "24", "40"] as const;
 export const STANDARD_SNIPPET_SUBMODES = ["short", "medium", "long"] as const;
-export const MIN_LEADERBOARD_TIME_SEC = 600;
+export const MIN_LEADERBOARD_TIME_SEC = 300;
 export type LeaderboardOverride = "auto" | "include" | "exclude";
 
 export function normalizeLeaderboardOverride(value: unknown): LeaderboardOverride {

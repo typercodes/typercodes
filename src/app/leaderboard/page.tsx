@@ -752,14 +752,14 @@ export default function LeaderboardPage() {
           )}
         </div>
 
-        {/* 10-minute / admin leaderboard eligibility notice */}
+        {/* 5-minute / admin leaderboard eligibility notice */}
         {!loading && eligibility && !eligibility.eligible && (
           <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-3.5 text-center text-sm text-[var(--sub)]">
             {eligibility.excludedByAdmin ? (
               <span>Your account is currently excluded from leaderboards by an admin.</span>
             ) : (
               <>
-                Your account must have 10 minutes typed to be placed on the leaderboard{" "}
+                Your account must have 5 minutes typed to be placed on the leaderboard{" "}
                 <span className="text-[var(--text)] tabular-nums">
                   ({formatMinutesLabel(eligibility.totalTimeSec)} / 10m 00s)
                 </span>
@@ -769,7 +769,7 @@ export default function LeaderboardPage() {
         )}
         {!loading && !user && (
           <div className="rounded-xl bg-[var(--bg-alt)] px-5 py-3 text-center text-xs text-[var(--sub)]">
-            Sign in and log at least 10 minutes typed to qualify for the global leaderboard.
+            Sign in and log at least 5 minutes typed to qualify for the global leaderboard.
           </div>
         )}
 
@@ -869,7 +869,7 @@ export default function LeaderboardPage() {
                       ? "sign in to view your friends leaderboard."
                       : scope === "friends"
                       ? "no ranked runs from your friends yet. add friends from /friends or player profiles."
-                      : "no ranked runs yet for this filter (accounts need 10 minutes typed to qualify)."}
+                      : "no ranked runs yet for this filter (accounts need 5 minutes typed to qualify)."}
                   </td>
                 </tr>
               ) : (

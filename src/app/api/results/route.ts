@@ -656,7 +656,7 @@ export async function POST(req: Request) {
                  FROM test_results er
                  WHERE ${rankedResultsSql("er")} AND er.user_id IS NOT NULL
                  GROUP BY er.user_id
-                 HAVING SUM(er.duration_sec) >= 600
+                 HAVING SUM(er.duration_sec) >= 300
                )
              GROUP BY r.user_id
            )

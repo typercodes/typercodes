@@ -1307,7 +1307,7 @@ export function ProfileView({
             <span className="text-xs text-[var(--sub)]">Excluded from leaderboards</span>
           ) : (
             <span className="text-xs text-[var(--sub)] tabular-nums">
-              Type {formatClockDuration(Math.max(0, 600 - data.leaderboardRanks.totalTimeSec))} more to reach 10m eligibility
+              Type {formatClockDuration(Math.max(0, 300 - data.leaderboardRanks.totalTimeSec))} more to reach 5m eligibility
             </span>
           )}
         </section>
