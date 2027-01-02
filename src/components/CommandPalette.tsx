@@ -2137,6 +2137,44 @@ export function CommandPalette() {
                     disabled: !adminAutoWrite.humanizer,
                   },
                   {
+                    key: "handErgonomics" as const,
+                    label: "QWERTY ergonomics",
+                    hint: "Faster hand-alternating rollovers, slower same-finger bigrams",
+                    value: adminAutoWrite.handErgonomics !== false,
+                    disabled: !adminAutoWrite.humanizer,
+                  },
+                  {
+                    key: "microPauses" as const,
+                    label: "Variable micro-pauses",
+                    hint: "Subtle camelCase shifts and organic boundary hesitations",
+                    value: adminAutoWrite.microPauses !== false,
+                    disabled: !adminAutoWrite.humanizer,
+                  },
+                  {
+                    key: "delayedTypoCatch" as const,
+                    label: "Delayed typo catch",
+                    hint: "Occasionally type 1 extra char before double-backspacing",
+                    value: adminAutoWrite.delayedTypoCatch !== false,
+                    disabled:
+                      !adminAutoWrite.humanizer ||
+                      !adminAutoWrite.autoCorrectMistakes ||
+                      adminAutoWrite.accuracy >= 100,
+                  },
+                  {
+                    key: "endSprint" as const,
+                    label: "End-of-test sprint",
+                    hint: "Subtle acceleration during the final 15% of a snippet",
+                    value: adminAutoWrite.endSprint !== false,
+                    disabled: !adminAutoWrite.humanizer,
+                  },
+                  {
+                    key: "proFastRestart" as const,
+                    label: "Pro-speed Tab + Enter",
+                    hint: "Instant muscle-memory restart timing on simulated aborts",
+                    value: adminAutoWrite.proFastRestart !== false,
+                    disabled: false,
+                  },
+                  {
                     key: "countForStats" as const,
                     label: "Count towards leaderboard & stats",
                     hint: adminAutoWrite.countForStats

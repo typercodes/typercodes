@@ -2955,25 +2955,37 @@ export function TypingTest() {
           // Simulate a realistic fumble (1-2 wrong keys) before bailing out
           const idxNow = typedRef.current.length;
           const expected = target[idxNow] || "a";
+          const fastRestart = cfg.proFastRestart !== false;
           autoWriteHandlersRef.current.processChar(pickNearbyTypo(expected));
-          if (Math.random() < 0.65 && idxNow + 1 < target.length) {
+          if (Math.random() < (fastRestart ? 0.4 : 0.65) && idxNow + 1 < target.length) {
             window.setTimeout(() => {
               if (!cancelled) {
                 autoWriteHandlersRef.current.processChar(
                   pickNearbyTypo(target[idxNow + 1] || "s")
                 );
               }
-            }, 65);
+            }, fastRestart ? 38 : 65);
           }
           abortPhase = "fumbled";
-          timerId = window.setTimeout(tick, 320 + Math.round(Math.random() * 200));
+          timerId = window.setTimeout(
+            tick,
+            fastRestart
+              ? 70 + Math.round(Math.random() * 75)
+              : 180 + Math.round(Math.random() * 100)
+          );
           return;
         }
         if (abortPhase === "fumbled") {
           // Real Tab focus onto restart button
+          const fastRestart = cfg.proFastRestart !== false;
           autoWriteHandlersRef.current.focusRestart();
           abortPhase = "tabbed";
-          timerId = window.setTimeout(tick, 140 + Math.round(Math.random() * 100));
+          timerId = window.setTimeout(
+            tick,
+            fastRestart
+              ? 28 + Math.round(Math.random() * 40)
+              : 75 + Math.round(Math.random() * 50)
+          );
           return;
         }
         // Real Enter to restart
@@ -3018,7 +3030,9 @@ export function TypingTest() {
       const step = computeAutoWriteStep({
         targetChar,
         prevChar,
+        nextChar: idx + 1 < target.length ? target[idx + 1] : undefined,
         charIndex: idx,
+        progressRatio: target.length > 0 ? idx / target.length : 0,
         config: cfg,
         wavePhase,
         paceMultiplier,
@@ -3027,8 +3041,22 @@ export function TypingTest() {
       if (step.typoChar) {
         autoWriteHandlersRef.current.processChar(step.typoChar);
         if (cfg.autoCorrectMistakes) {
-          queue.push({ kind: "backspace", delayMs: step.correctionPauseMs });
-          queue.push({ kind: "char", ch: targetChar, delayMs: step.recoveryPauseMs });
+          if (step.overshootChar) {
+            queue.push({
+              kind: "char",
+              ch: step.overshootChar,
+              delayMs: Math.max(24, Math.round(step.delayMs * 0.82)),
+            });
+            queue.push({ kind: "backspace", delayMs: step.correctionPauseMs });
+            queue.push({
+              kind: "backspace",
+              delayMs: Math.max(28, Math.round(step.recoveryPauseMs * 0.65)),
+            });
+            queue.push({ kind: "char", ch: targetChar, delayMs: step.recoveryPauseMs });
+          } else {
+            queue.push({ kind: "backspace", delayMs: step.correctionPauseMs });
+            queue.push({ kind: "char", ch: targetChar, delayMs: step.recoveryPauseMs });
+          }
         }
       } else if (targetChar === "\n") {
         autoWriteHandlersRef.current.processEnter(false);
@@ -3040,9 +3068,12 @@ export function TypingTest() {
     };
 
     // Only wait the full hidden countdown on the very first attempt, not after simulated aborts
+    const fastRestart = cfgInit.proFastRestart !== false;
     const initialDelayMs = !autoWriteInitialCountdownDoneRef.current
       ? Math.max(90, Math.round(Math.max(0, Math.min(15, cfgInit.hiddenCountdownSec || 0)) * 1000))
-      : 360 + Math.round(Math.random() * 240);
+      : fastRestart
+      ? 105 + Math.round(Math.random() * 90)
+      : 220 + Math.round(Math.random() * 120);
     autoWriteInitialCountdownDoneRef.current = true;
     timerId = window.setTimeout(tick, initialDelayMs);
     return () => {
