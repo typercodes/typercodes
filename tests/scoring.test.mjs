@@ -188,3 +188,128 @@ test("evaluateAntiCheat flags repetitive text and very short high-speed bursts",
   assert.equal(shortBurst.isFlagged, true);
   assert.ok(shortBurst.reasons.includes("very short high-speed burst"));
 });
+
+test("analyzeReplayForensics distinguishes human keystreams from quantized bot timers", () => {
+  const humanFrames = [[0, "c"]];
+  for (let i = 1; i < 60; i++) {
+    const dt = 75 + ((i * 37) % 65);
+    humanFrames.push([dt, "a"]);
+  }
+  const humanForensics = scoring.analyzeReplayForensics(humanFrames, 6200, 60);
+  assert.ok(humanForensics.ikiCv > 0.15);
+  assert.ok(humanForensics.quantizedRatio < 0.3);
+
+  const botFrames = [[0, "c"]];
+  for (let i = 1; i < 60; i++) {
+    botFrames.push([50, "a"]);
+  }
+  const botForensics = scoring.analyzeReplayForensics(botFrames, 3000, 60);
+  assert.equal(botForensics.ikiStdDevMs, 0);
+  assert.equal(botForensics.quantizedRatio, 1);
+});
+
+test("evaluateAntiCheat catches telemetry forgery, submission overlap, and zero-dwell bots without false positives", () => {
+  const forged = scoring.evaluateAntiCheat({
+    wpm: 130,
+    rawWpm: 132,
+    cpm: 650,
+    accuracy: 98.5,
+    consistency: 88,
+    durationSec: 30,
+    charsCorrect: 325,
+    charsIncorrect: 5,
+    charsExtra: 0,
+    charsMissed: 0,
+    mode: "time",
+    subMode: "30",
+    telemetry: {
+      untrustedEvents: 0,
+      intervalSampleCount: 100,
+      intervalMeanMs: 92,
+      intervalStdDevMs: 38,
+      dwellSampleCount: 100,
+      dwellMeanMs: 65,
+      dwellStdDevMs: 18,
+    },
+    replaySummary: {
+      eventCount: 120,
+      durationMs: 30000,
+      computedCharsCorrect: 325,
+      backspaceCount: 2,
+      maxPasteJump: 1,
+      nonMonotonicTimestamps: 0,
+      computedWpm: 130,
+      ikiSampleCount: 100,
+      ikiMeanMs: 90,
+      ikiStdDevMs: 1.5,
+      ikiCv: 0.017,
+      quantizedRatio: 0.9,
+      sub15msRatio: 0,
+    },
+  });
+  assert.equal(forged.isFlagged, true);
+  assert.equal(forged.severity, "high");
+  assert.ok(forged.reasons.includes("client telemetry forged vs replay"));
+
+  const overlap = scoring.evaluateAntiCheat({
+    wpm: 95,
+    rawWpm: 98,
+    cpm: 475,
+    accuracy: 97,
+    consistency: 84,
+    durationSec: 30,
+    charsCorrect: 238,
+    charsIncorrect: 7,
+    charsExtra: 0,
+    charsMissed: 0,
+    mode: "time",
+    subMode: "30",
+    wallClockGapSec: 6,
+  });
+  assert.equal(overlap.isFlagged, true);
+  assert.equal(overlap.severity, "high");
+  assert.ok(overlap.reasons.includes("impossible submission overlap"));
+
+  const fastHuman = scoring.evaluateAntiCheat({
+    wpm: 188,
+    rawWpm: 196,
+    cpm: 940,
+    accuracy: 96.5,
+    consistency: 84,
+    durationSec: 15,
+    charsCorrect: 235,
+    charsIncorrect: 8,
+    charsExtra: 0,
+    charsMissed: 0,
+    mode: "time",
+    subMode: "15",
+    telemetry: {
+      untrustedEvents: 0,
+      intervalSampleCount: 120,
+      intervalMeanMs: 62,
+      intervalStdDevMs: 28,
+      intervalCv: 0.45,
+      duplicateIntervalRatio: 0.04,
+      dwellSampleCount: 120,
+      dwellMeanMs: 58,
+      dwellStdDevMs: 16,
+      zeroDwellRatio: 0,
+    },
+    replaySummary: {
+      eventCount: 140,
+      durationMs: 15000,
+      computedCharsCorrect: 235,
+      backspaceCount: 6,
+      maxPasteJump: 1,
+      nonMonotonicTimestamps: 0,
+      computedWpm: 188,
+      ikiSampleCount: 120,
+      ikiMeanMs: 62,
+      ikiStdDevMs: 26,
+      ikiCv: 0.419,
+      quantizedRatio: 0.12,
+      sub15msRatio: 0.02,
+    },
+  });
+  assert.equal(fastHuman.isFlagged, false);
+});

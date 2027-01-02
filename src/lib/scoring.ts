@@ -430,8 +430,12 @@ export interface AntiCheatTelemetry {
   intervalMeanMs?: number;
   intervalStdDevMs?: number;
   intervalMinMs?: number;
+  intervalCv?: number;
+  duplicateIntervalRatio?: number;
+  dwellSampleCount?: number;
   dwellMeanMs?: number;
   dwellStdDevMs?: number;
+  zeroDwellRatio?: number;
   imeComposed?: boolean;
   inputDevice?: "keyboard" | "touch" | "mixed";
 }
@@ -443,6 +447,13 @@ export interface AntiCheatReplaySummary {
   backspaceCount: number;
   maxPasteJump: number;
   nonMonotonicTimestamps: number;
+  computedWpm?: number;
+  ikiSampleCount?: number;
+  ikiMeanMs?: number;
+  ikiStdDevMs?: number;
+  ikiCv?: number;
+  quantizedRatio?: number;
+  sub15msRatio?: number;
 }
 
 export interface AntiCheatInput {
@@ -470,6 +481,8 @@ export interface AntiCheatInput {
     avgWpm: number;
     bestWpm: number;
   } | null;
+  wallClockGapSec?: number | null;
+  recentFlagged24h?: number;
 }
 
 export interface AntiCheatReport {
@@ -500,6 +513,69 @@ export function getIncompleteTestReason(input: {
   if (totalChars < 5) return "too few characters typed";
   if (input.durationSec < 2) return "test too short";
   return null;
+}
+
+export function analyzeReplayForensics(
+  frames: ReadonlyArray<readonly [number, string | number]>,
+  durationMs: number,
+  computedCharsCorrect: number
+): {
+  computedWpm: number;
+  ikiSampleCount: number;
+  ikiMeanMs: number;
+  ikiStdDevMs: number;
+  ikiCv: number;
+  quantizedRatio: number;
+  sub15msRatio: number;
+} {
+  const intervals: number[] = [];
+  let quantizedCount = 0;
+  let sub15Count = 0;
+  let prevDt: number | null = null;
+
+  for (let i = 1; i < frames.length; i++) {
+    const [dt, ch] = frames[i]!;
+    if (!Number.isFinite(dt) || dt < 0 || dt > 2000) continue;
+    if (typeof ch === "number" || ch === "\b" || (ch.startsWith("\n") && ch.length > 1)) continue;
+    intervals.push(dt);
+    if (dt <= 15) sub15Count += 1;
+    if (dt > 0 && (dt % 10 === 0 || (prevDt !== null && Math.abs(dt - prevDt) <= 1))) {
+      quantizedCount += 1;
+    }
+    prevDt = dt;
+  }
+
+  const computedWpm =
+    durationMs >= 1000 && computedCharsCorrect > 0
+      ? calcWpm(computedCharsCorrect, durationMs / 1000)
+      : 0;
+
+  if (intervals.length === 0) {
+    return {
+      computedWpm,
+      ikiSampleCount: 0,
+      ikiMeanMs: 0,
+      ikiStdDevMs: 0,
+      ikiCv: 0,
+      quantizedRatio: 0,
+      sub15msRatio: 0,
+    };
+  }
+
+  const mean = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+  const variance = intervals.reduce((acc, v) => acc + (v - mean) ** 2, 0) / intervals.length;
+  const stdDev = Math.sqrt(variance);
+  const cv = mean > 0 ? stdDev / mean : 0;
+
+  return {
+    computedWpm: Math.round(computedWpm * 10) / 10,
+    ikiSampleCount: intervals.length,
+    ikiMeanMs: Math.round(mean * 10) / 10,
+    ikiStdDevMs: Math.round(stdDev * 10) / 10,
+    ikiCv: Math.round(cv * 1000) / 1000,
+    quantizedRatio: Math.round((quantizedCount / intervals.length) * 1000) / 1000,
+    sub15msRatio: Math.round((sub15Count / intervals.length) * 1000) / 1000,
+  };
 }
 
 export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
@@ -609,6 +685,22 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
       addSignal("speed_integrity", 70, "timed duration shorter than mode", true);
     }
   }
+  if (
+    typeof input.wallClockGapSec === "number" &&
+    Number.isFinite(input.wallClockGapSec) &&
+    input.durationSec >= 10 &&
+    input.wallClockGapSec < input.durationSec * 0.6 &&
+    input.wpm >= 45
+  ) {
+    addSignal("speed_integrity", 85, "impossible submission overlap", true);
+  }
+  if (input.targetCode && input.durationSec >= 20 && input.wpm >= 215 && input.accuracy >= 99.5) {
+    const compact = input.targetCode.replace(/\s+/g, "");
+    const symbolCount = compact.replace(/[a-zA-Z0-9_]/g, "").length;
+    if (compact.length >= 40 && symbolCount / compact.length >= 0.22) {
+      addSignal("speed_integrity", 30, "symbol-dense perfection anomaly");
+    }
+  }
 
   // 2. Timing & Cadence Telemetry (code-ergonomic & mobile/IME guardrails)
   if (tel) {
@@ -640,6 +732,32 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
     if (
       !isTouchOrIme &&
       sampleCount >= 45 &&
+      input.wpm >= 105 &&
+      typeof tel.intervalCv === "number" &&
+      tel.intervalCv < 0.09
+    ) {
+      addSignal("timing_cadence", 45, `unnatural low IKI variance (cv ${tel.intervalCv})`);
+    }
+    if (
+      !isTouchOrIme &&
+      sampleCount >= 45 &&
+      input.wpm >= 95 &&
+      typeof tel.duplicateIntervalRatio === "number" &&
+      tel.duplicateIntervalRatio >= 0.55
+    ) {
+      addSignal("timing_cadence", 50, "quantized bot timer cadence");
+    }
+    if (
+      !isTouchOrIme &&
+      sampleCount >= 45 &&
+      tel.dwellSampleCount === 0 &&
+      input.wpm >= 110
+    ) {
+      addSignal("timing_cadence", 45, "missing keyup dwell telemetry");
+    }
+    if (
+      !isTouchOrIme &&
+      sampleCount >= 45 &&
       typeof tel.intervalMeanMs === "number" &&
       tel.intervalMeanMs > 0 &&
       tel.intervalMeanMs < 26 &&
@@ -657,6 +775,15 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
       tel.dwellStdDevMs < 2.2
     ) {
       addSignal("timing_cadence", 45, `unnatural key dwell distribution (${round1(tel.dwellStdDevMs)}ms)`);
+    }
+    if (
+      !isTouchOrIme &&
+      (tel.dwellSampleCount ?? 0) >= 35 &&
+      input.wpm >= 110 &&
+      typeof tel.zeroDwellRatio === "number" &&
+      tel.zeroDwellRatio >= 0.65
+    ) {
+      addSignal("timing_cadence", 45, "synthetic zero-dwell keystrokes");
     }
   }
 
@@ -704,9 +831,54 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
     ) {
       addSignal("replay_consistency", 55, "replay char count mismatch");
     }
+    if (
+      rs.eventCount >= 25 &&
+      input.durationSec >= 10 &&
+      rs.durationMs > 0 &&
+      rs.durationMs < input.durationSec * 1000 * 0.55
+    ) {
+      addSignal("replay_consistency", 80, "replay duration mismatch", true);
+    }
+    if (
+      rs.eventCount >= 25 &&
+      typeof rs.computedWpm === "number" &&
+      rs.computedWpm > 0 &&
+      Math.abs(rs.computedWpm - input.wpm) > Math.max(22, input.wpm * 0.35)
+    ) {
+      addSignal("replay_consistency", 80, "replay wpm mismatch", true);
+    }
+    if (!isTouchOrIme && (rs.ikiSampleCount ?? 0) >= 40) {
+      if (typeof rs.ikiCv === "number" && rs.ikiCv < 0.09 && input.wpm >= 100) {
+        addSignal("replay_consistency", 55, `robotic replay cadence (cv ${rs.ikiCv})`);
+      }
+      if (typeof rs.quantizedRatio === "number" && rs.quantizedRatio >= 0.62 && input.wpm >= 95) {
+        addSignal("replay_consistency", 50, "quantized replay timer");
+      }
+      if (typeof rs.sub15msRatio === "number" && rs.sub15msRatio >= 0.25 && input.wpm >= 115) {
+        addSignal("replay_consistency", 60, "impossible sub-15ms keystream");
+      }
+      if (
+        tel &&
+        typeof tel.intervalStdDevMs === "number" &&
+        tel.intervalStdDevMs >= 25 &&
+        typeof rs.ikiStdDevMs === "number" &&
+        rs.ikiStdDevMs <= 4.5 &&
+        input.wpm >= 95
+      ) {
+        addSignal("replay_consistency", 85, "client telemetry forged vs replay", true);
+      }
+    }
+  } else if (
+    input.replaySummary === null &&
+    input.wpm >= 135 &&
+    input.durationSec >= 15 &&
+    input.charsCorrect >= 150 &&
+    !isTouchOrIme
+  ) {
+    addSignal("replay_consistency", 35, "missing replay on high-speed run");
   }
 
-  // 4. Account Baseline Context (cannot alone trigger high risk)
+  // 4. Account / Guest Baseline Context (cannot alone trigger high risk)
   const base = input.playerBaseline;
   if (
     base &&
@@ -716,6 +888,9 @@ export function evaluateAntiCheat(input: AntiCheatInput): AntiCheatReport {
     input.wpm - base.bestWpm >= 50
   ) {
     addSignal("baseline_context", 35, `outlier jump (${Math.round(input.wpm)} vs ${Math.round(base.avgWpm)} avg)`);
+  }
+  if ((input.recentFlagged24h ?? 0) >= 2 && score >= 25) {
+    addSignal("baseline_context", 20, "repeat flagged history");
   }
 
   const distinctCategories = new Set(signals.map((s) => s.category)).size;

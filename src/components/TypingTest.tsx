@@ -1324,32 +1324,54 @@ export function TypingTest() {
       let intervalMeanMs: number | undefined;
       let intervalStdDevMs: number | undefined;
       let intervalMinMs: number | undefined;
+      let intervalCv: number | undefined;
+      let duplicateIntervalRatio: number | undefined;
       if (samples.length > 0) {
         const mean = samples.reduce((a, b) => a + b, 0) / samples.length;
         const variance = samples.reduce((a, v) => a + (v - mean) ** 2, 0) / samples.length;
+        const stdDev = Math.sqrt(variance);
         intervalMeanMs = Math.round(mean);
-        intervalStdDevMs = Math.round(Math.sqrt(variance) * 10) / 10;
+        intervalStdDevMs = Math.round(stdDev * 10) / 10;
         intervalMinMs = Math.round(Math.min(...samples));
+        if (mean > 0) {
+          intervalCv = Math.round((stdDev / mean) * 1000) / 1000;
+        }
+        if (samples.length >= 10) {
+          let dups = 0;
+          for (let i = 1; i < samples.length; i++) {
+            if (Math.abs(samples[i]! - samples[i - 1]!) <= 1) dups += 1;
+          }
+          duplicateIntervalRatio = Math.round((dups / (samples.length - 1)) * 1000) / 1000;
+        }
       }
       const dwellSamples = tel.dwells;
       let dwellMeanMs: number | undefined;
       let dwellStdDevMs: number | undefined;
+      let zeroDwellRatio: number | undefined;
       if (dwellSamples.length > 0) {
         const mean = dwellSamples.reduce((a, b) => a + b, 0) / dwellSamples.length;
         const variance = dwellSamples.reduce((a, v) => a + (v - mean) ** 2, 0) / dwellSamples.length;
         dwellMeanMs = Math.round(mean * 10) / 10;
         dwellStdDevMs = Math.round(Math.sqrt(variance) * 10) / 10;
+        if (dwellSamples.length >= 10) {
+          const zeroCount = dwellSamples.filter((d) => d <= 4).length;
+          zeroDwellRatio = Math.round((zeroCount / dwellSamples.length) * 1000) / 1000;
+        }
       }
       const telemetryPayload = {
         untrustedEvents: tel.untrustedEvents,
         pasteAttempts: tel.pasteAttempts,
         maxBurstChars: tel.maxBurstChars,
         intervalSampleCount: samples.length,
+        dwellSampleCount: dwellSamples.length,
         ...(intervalMeanMs !== undefined ? { intervalMeanMs } : {}),
         ...(intervalStdDevMs !== undefined ? { intervalStdDevMs } : {}),
         ...(intervalMinMs !== undefined ? { intervalMinMs } : {}),
+        ...(intervalCv !== undefined ? { intervalCv } : {}),
+        ...(duplicateIntervalRatio !== undefined ? { duplicateIntervalRatio } : {}),
         ...(dwellMeanMs !== undefined ? { dwellMeanMs } : {}),
         ...(dwellStdDevMs !== undefined ? { dwellStdDevMs } : {}),
+        ...(zeroDwellRatio !== undefined ? { zeroDwellRatio } : {}),
         imeComposed: tel.imeComposed,
         inputDevice:
           tel.sawTouch && tel.sawKeyboard

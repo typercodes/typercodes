@@ -18,6 +18,7 @@ import { compileReplayTimeline, sanitizeReplayPayload } from "@/lib/replay";
 import { syncUserDiscordRoles } from "@/lib/discord";
 import { runInBackground } from "@/lib/env";
 import {
+  analyzeReplayForensics,
   evaluateAntiCheat,
   getIncompleteTestReason,
   isLeaderboardEligible,
@@ -174,8 +175,12 @@ export async function POST(req: Request) {
         intervalMeanMs: numOrUndef(rawTel.intervalMeanMs),
         intervalStdDevMs: numOrUndef(rawTel.intervalStdDevMs),
         intervalMinMs: numOrUndef(rawTel.intervalMinMs),
+        intervalCv: numOrUndef(rawTel.intervalCv),
+        duplicateIntervalRatio: numOrUndef(rawTel.duplicateIntervalRatio),
+        dwellSampleCount: numOrUndef(rawTel.dwellSampleCount),
         dwellMeanMs: numOrUndef(rawTel.dwellMeanMs),
         dwellStdDevMs: numOrUndef(rawTel.dwellStdDevMs),
+        zeroDwellRatio: numOrUndef(rawTel.zeroDwellRatio),
         imeComposed: rawTel.imeComposed === true,
         inputDevice:
           rawTel.inputDevice === "touch" || rawTel.inputDevice === "mixed"
@@ -216,6 +221,37 @@ export async function POST(req: Request) {
   const practiceOnly = body.practiceOnly === true;
   const isRankedMode = !practiceOnly && isStandardLeaderboardRun(mode, subMode, source);
 
+  let guestId: string | null = null;
+  let shouldSetGuestCookie = false;
+
+  if (!user) {
+    const ip = getClientIp(req);
+    const rl = await checkPersistentRateLimit(`results_guest:${ip}`, 40, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { saved: false, reason: "rate_limited", isFlagged: false, isNewPb: false },
+        { status: 429 }
+      );
+    }
+    const cookieHeader = req.headers.get("cookie") || "";
+    const existingGuestCookie =
+      cookieHeader.match(/(?:^|;\s*)tc_guest_id=([a-f0-9]{6})/i)?.[1] || "";
+    if (/^[a-f0-9]{6}$/i.test(existingGuestCookie)) {
+      guestId = existingGuestCookie.toLowerCase();
+    } else {
+      guestId = crypto.randomUUID().replace(/-/g, "").slice(0, 6);
+      shouldSetGuestCookie = true;
+    }
+  } else {
+    const rl = await checkPersistentRateLimit(`results_user:${user.id}`, 60, 15 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { saved: false, reason: "rate_limited", isFlagged: false, isNewPb: false },
+        { status: 429 }
+      );
+    }
+  }
+
   const sanitizedReplay = sanitizeReplayPayload(body.targetCode, body.replayFrames);
   let replaySummary:
     | {
@@ -225,6 +261,13 @@ export async function POST(req: Request) {
         backspaceCount: number;
         maxPasteJump: number;
         nonMonotonicTimestamps: number;
+        computedWpm?: number;
+        ikiSampleCount?: number;
+        ikiMeanMs?: number;
+        ikiStdDevMs?: number;
+        ikiCv?: number;
+        quantizedRatio?: number;
+        sub15msRatio?: number;
       }
     | null = null;
   if (sanitizedReplay) {
@@ -242,32 +285,67 @@ export async function POST(req: Request) {
     }
     const compiled = compileReplayTimeline(sanitizedReplay.targetCode, sanitizedReplay.frames);
     const lastStep = compiled.steps[compiled.steps.length - 1];
+    const computedCharsCorrect = lastStep ? lastStep.correctChars : 0;
+    const forensics = analyzeReplayForensics(
+      sanitizedReplay.frames,
+      compiled.totalDurationMs,
+      computedCharsCorrect
+    );
     replaySummary = {
       eventCount: sanitizedReplay.frames.length,
       durationMs: compiled.totalDurationMs,
-      computedCharsCorrect: lastStep ? lastStep.correctChars : 0,
+      computedCharsCorrect,
       backspaceCount: lastStep ? lastStep.backspaces : 0,
       maxPasteJump,
       nonMonotonicTimestamps,
+      ...forensics,
     };
   }
 
   let playerBaseline: { cleanTests: number; avgWpm: number; bestWpm: number } | null = null;
-  if (user && isRankedMode) {
-    const baseRow = await db.first<{ clean_tests: number; avg_wpm: number; best_wpm: number }>(
-      `SELECT COUNT(*) AS clean_tests,
-              COALESCE(AVG(wpm), 0) AS avg_wpm,
-              COALESCE(MAX(wpm), 0) AS best_wpm
-       FROM test_results
-       WHERE user_id = ? AND ${rankedResultsSql()}`,
-      [user.id]
-    );
+  let wallClockGapSec: number | null = null;
+  let recentFlagged24h = 0;
+  if (isRankedMode && (user || guestId)) {
+    const idCol = user ? "user_id" : "guest_id";
+    const idVal = user ? user.id : guestId!;
+    const cutoff24h = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const [baseRow, lastRow] = await Promise.all([
+      db.first<{
+        clean_tests: number;
+        avg_wpm: number;
+        best_wpm: number;
+        flagged_24h: number;
+      }>(
+        `SELECT SUM(CASE WHEN ${rankedResultsSql()} THEN 1 ELSE 0 END) AS clean_tests,
+                COALESCE(AVG(CASE WHEN ${rankedResultsSql()} THEN wpm END), 0) AS avg_wpm,
+                COALESCE(MAX(CASE WHEN ${rankedResultsSql()} THEN wpm END), 0) AS best_wpm,
+                SUM(CASE WHEN is_flagged = 1 AND created_at >= ? THEN 1 ELSE 0 END) AS flagged_24h
+         FROM test_results
+         WHERE ${idCol} = ?`,
+        [cutoff24h, idVal]
+      ),
+      db.first<{ created_at: string }>(
+        `SELECT created_at
+         FROM test_results
+         WHERE ${idCol} = ?
+         ORDER BY created_at DESC
+         LIMIT 1`,
+        [idVal]
+      ),
+    ]);
     if (baseRow && Number(baseRow.clean_tests) > 0) {
       playerBaseline = {
         cleanTests: Number(baseRow.clean_tests),
         avgWpm: Number(baseRow.avg_wpm),
         bestWpm: Number(baseRow.best_wpm),
       };
+    }
+    recentFlagged24h = Number(baseRow?.flagged_24h ?? 0);
+    if (lastRow?.created_at) {
+      const prevMs = new Date(String(lastRow.created_at)).getTime();
+      if (Number.isFinite(prevMs)) {
+        wallClockGapSec = Math.max(0, (Date.now() - prevMs) / 1000);
+      }
     }
   }
 
@@ -295,6 +373,8 @@ export async function POST(req: Request) {
         telemetry,
         replaySummary,
         playerBaseline,
+        wallClockGapSec,
+        recentFlagged24h,
       });
 
   if (check.isInvalid) {
@@ -337,34 +417,6 @@ export async function POST(req: Request) {
     xp: number;
   } | null = null;
 
-  let guestId: string | null = null;
-  let shouldSetGuestCookie = false;
-
-  if (!user) {
-    const ip = getClientIp(req);
-    const rl = await checkPersistentRateLimit(`results_guest:${ip}`, 40, 15 * 60 * 1000);
-    if (!rl.allowed) {
-      return NextResponse.json(
-        { saved: false, reason: "rate_limited", isFlagged: check.isFlagged, isNewPb: false },
-        { status: 429 }
-      );
-    }
-    const existingGuestCookie = req.cookies.get("tc_guest_id")?.value?.trim() || "";
-    if (/^[a-f0-9]{6}$/i.test(existingGuestCookie)) {
-      guestId = existingGuestCookie.toLowerCase();
-    } else {
-      guestId = crypto.randomUUID().replace(/-/g, "").slice(0, 6);
-      shouldSetGuestCookie = true;
-    }
-  } else {
-    const rl = await checkPersistentRateLimit(`results_user:${user.id}`, 60, 15 * 60 * 1000);
-    if (!rl.allowed) {
-      return NextResponse.json(
-        { saved: false, reason: "rate_limited", isFlagged: check.isFlagged, isNewPb: false },
-        { status: 429 }
-      );
-    }
-  }
   if (user && isRankedMode && !check.isFlagged) {
     const [prevBest, overallChampRow, langChampRow, aggRow, metaRow] = await Promise.all([
       db.first<{ best_wpm: number | null }>(
