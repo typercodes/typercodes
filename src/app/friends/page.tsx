@@ -120,7 +120,7 @@ export default function FriendsPage() {
             </p>
           </div>
         </div>
-        <Link href="/leaderboard" className="tc-mt-btn text-xs py-2 px-3.5">
+        <Link href="/leaderboard?scope=friends" className="tc-mt-btn text-xs py-2 px-3.5">
           friends leaderboard
         </Link>
       </div>

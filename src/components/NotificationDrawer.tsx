@@ -142,12 +142,17 @@ export function NotificationDrawer() {
                 markNotificationRead(item.id);
               }
             }}
-            className={`tc-stagger-1 group rounded-lg bg-[var(--bg-alt)]/75 p-3.5 transition-colors ${
-              item.unread ? "border-l-2 border-l-[var(--main)]" : ""
+            className={`tc-stagger-1 group rounded-lg p-3.5 transition-colors ${
+              item.unread ? "bg-[var(--main)]/10" : "bg-[var(--bg-alt)]/55 opacity-75"
             }`}
           >
             <div className="flex items-start justify-between gap-3 mb-1.5">
               <h3 className="text-[0.88rem] font-medium text-[var(--text)] leading-snug flex flex-wrap items-center gap-2">
+                {item.unread && (
+                  <span className="text-[0.62rem] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-[var(--main)] text-[var(--bg)]">
+                    new
+                  </span>
+                )}
                 <span>{item.title}</span>
                 {item.tag && (
                   <span className="text-[0.7rem] font-normal px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--main)]">

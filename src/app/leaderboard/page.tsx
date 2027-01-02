@@ -19,7 +19,7 @@ import {
   UserCheck,
   Users,
 } from "lucide-react";
-import { CORE_CODE_LANGUAGES, LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
+import { CORE_CODE_LANGUAGES, isValidLanguage, LANGUAGES, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
 import { inferCustomTagIcon, isCreatorUsername, resolveTypingTier } from "@/lib/gamification";
 import { UserTag } from "@/components/UserTag";
@@ -181,6 +181,18 @@ export default function LeaderboardPage() {
   const [playerResults, setPlayerResults] = useState<LeaderboardPlayerResult[]>([]);
   const [searchingPlayers, setSearchingPlayers] = useState(false);
   const [activeReplayId, setActiveReplayId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("scope") === "friends") {
+      setScope("friends");
+    }
+    const qLang = (params.get("language") || "").trim().toLowerCase();
+    if (qLang && (qLang === "code" || qLang === "all" || isValidLanguage(qLang))) {
+      setLang(qLang);
+    }
+  }, []);
 
   useEffect(() => {
     const q = playerQuery.trim();
