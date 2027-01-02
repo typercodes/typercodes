@@ -61,6 +61,7 @@ export function Header() {
     isResultScreenOpen,
     siteSettings,
     xpGainToast,
+    adminAlertCount,
   } = useApp();
 
   const [xpBarReady, setXpBarReady] = useState(false);
@@ -457,11 +458,18 @@ export function Header() {
         {user?.role === "admin" && (
           <Link
             href="/admin"
-            title="admin panel"
+            title={
+              adminAlertCount > 0
+                ? `admin panel (${adminAlertCount} pending)`
+                : "admin panel"
+            }
             aria-label="admin panel"
-            className={navIconCls(pathname.startsWith("/admin"))}
+            className={`relative ${navIconCls(pathname.startsWith("/admin"))}`}
           >
             <Shield size={19} strokeWidth={1.85} />
+            {adminAlertCount > 0 && (
+              <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full bg-[var(--error)]" />
+            )}
           </Link>
         )}
 

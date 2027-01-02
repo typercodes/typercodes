@@ -322,7 +322,7 @@ function previewBannerColors(variant: AnnouncementVariant) {
 }
 
 export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
-  const { refreshAnnouncements, refreshAuth } = useApp();
+  const { refreshAnnouncements, refreshAuth, setAdminAlertCount } = useApp();
   const [tab, setTab] = useState<TabId>("overview");
   const [systemSubTab, setSystemSubTab] = useState<"health" | "backups">("health");
   const [tzLabel, setTzLabel] = useState<string>("");
@@ -605,6 +605,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         const data = await safeJson<OverviewData | null>(res, null);
         if (data) {
           setOverview(data);
+          setAdminAlertCount(
+            Number(data.metrics.flaggedCount ?? 0) + Number(data.metrics.openReportsCount ?? 0)
+          );
           setLastRefreshedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
         }
       }

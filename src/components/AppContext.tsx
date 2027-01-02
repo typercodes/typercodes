@@ -124,6 +124,8 @@ interface AppContextValue {
   ) => void;
   undoPartnerLiveColors: () => void;
   stopPartnerLiveEditor: () => void;
+  adminAlertCount: number;
+  setAdminAlertCount: (n: number) => void;
   adminAutoWrite: AdminAutoWriteConfig;
   updateAdminAutoWrite: (patch: Partial<AdminAutoWriteConfig>) => void;
   stopAdminAutoWrite: () => void;
@@ -177,6 +179,7 @@ export function AppProvider({
   const [isResultScreenOpen, setResultScreenOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteInitialView, setPaletteInitialView] = useState<"root" | "language" | "theme" | "players" | "ads">("root");
+  const [adminAlertCount, setAdminAlertCount] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -659,9 +662,11 @@ export function AppProvider({
         settings: SiteSettingsDTO;
         globalTroll?: TrollConfig | null;
         partnerThemes?: PublishedPartnerThemeDTO[];
+        adminAlertCount?: number;
       } | null>(res, null);
       if (!data) return;
       setUserState(data.user);
+      setAdminAlertCount(data.user?.role === "admin" ? Number(data.adminAlertCount ?? 0) : 0);
       if (data.user) {
         void refreshNotifications();
       } else {
@@ -878,6 +883,8 @@ export function AppProvider({
         updatePartnerLiveMeta,
         undoPartnerLiveColors,
         stopPartnerLiveEditor,
+        adminAlertCount,
+        setAdminAlertCount,
         adminAutoWrite,
         updateAdminAutoWrite,
         stopAdminAutoWrite,
