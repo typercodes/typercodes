@@ -36,7 +36,9 @@ export async function GET(req: Request) {
       params.push(userId);
     }
     if (q) {
-      conds.push("LOWER(COALESCE(u.username, 'guest')) LIKE ?");
+      conds.push(
+        "LOWER(COALESCE(u.username, CASE WHEN r.guest_id IS NOT NULL THEN 'guest#' || r.guest_id ELSE 'guest' END)) LIKE ?"
+      );
       params.push(`%${q.toLowerCase()}%`);
     }
     if (language !== "all") {
@@ -68,7 +70,7 @@ export async function GET(req: Request) {
     const where = conds.length > 0 ? conds.join(" AND ") : "1 = 1";
 
     const rows = await db.all<Record<string, unknown>>(
-      `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
+      `SELECT r.id, r.user_id, r.guest_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
               r.accuracy, r.consistency, r.duration_sec, r.is_flagged, r.flag_reason, r.created_at,
               u.username
        FROM test_results r
@@ -83,7 +85,12 @@ export async function GET(req: Request) {
       results: rows.map((r) => ({
         id: String(r.id),
         userId: r.user_id ? String(r.user_id) : null,
-        username: r.username ? String(r.username) : "guest",
+        guestId: r.guest_id ? String(r.guest_id) : null,
+        username: r.username
+          ? String(r.username)
+          : r.guest_id
+          ? `guest#${String(r.guest_id)}`
+          : "guest",
         isGuest: !r.user_id,
         language: String(r.language),
         mode: String(r.mode),

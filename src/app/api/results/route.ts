@@ -337,6 +337,9 @@ export async function POST(req: Request) {
     xp: number;
   } | null = null;
 
+  let guestId: string | null = null;
+  let shouldSetGuestCookie = false;
+
   if (!user) {
     const ip = getClientIp(req);
     const rl = await checkPersistentRateLimit(`results_guest:${ip}`, 40, 15 * 60 * 1000);
@@ -345,6 +348,13 @@ export async function POST(req: Request) {
         { saved: false, reason: "rate_limited", isFlagged: check.isFlagged, isNewPb: false },
         { status: 429 }
       );
+    }
+    const existingGuestCookie = req.cookies.get("tc_guest_id")?.value?.trim() || "";
+    if (/^[a-f0-9]{6}$/i.test(existingGuestCookie)) {
+      guestId = existingGuestCookie.toLowerCase();
+    } else {
+      guestId = crypto.randomUUID().replace(/-/g, "").slice(0, 6);
+      shouldSetGuestCookie = true;
     }
   } else {
     const rl = await checkPersistentRateLimit(`results_user:${user.id}`, 60, 15 * 60 * 1000);
@@ -443,13 +453,14 @@ export async function POST(req: Request) {
 
   await db.run(
     `INSERT INTO test_results
-     (id, user_id, language, mode, sub_mode, source, wpm, raw_wpm, cpm, accuracy, consistency,
+     (id, user_id, guest_id, language, mode, sub_mode, source, wpm, raw_wpm, cpm, accuracy, consistency,
       chars_correct, chars_incorrect, chars_extra, chars_missed, duration_sec, syntax_dna_json,
       is_flagged, flag_reason, daily_date, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       user ? user.id : null,
+      user ? null : guestId,
       language,
       mode,
       subMode,
@@ -813,10 +824,11 @@ export async function POST(req: Request) {
     }
   }
 
-  return NextResponse.json(
+  const res = NextResponse.json(
     {
       saved: true,
       guest: !user,
+      ...(guestId ? { guestId } : {}),
       id,
       isFlagged: check.isFlagged,
       flagReason: check.flagReason,
@@ -834,4 +846,14 @@ export async function POST(req: Request) {
     },
     { status: 201 }
   );
+  if (shouldSetGuestCookie && guestId) {
+    res.cookies.set("tc_guest_id", guestId, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60 * 24 * 365,
+      path: "/",
+    });
+  }
+  return res;
 }

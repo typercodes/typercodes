@@ -335,7 +335,7 @@ export async function GET(req: Request) {
         resultParams
       ),
       db.all<Record<string, unknown>>(
-        `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.accuracy,
+        `SELECT r.id, r.user_id, r.guest_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.accuracy,
                 r.duration_sec, r.is_flagged, r.created_at, u.username
          FROM test_results r
          LEFT JOIN users u ON u.id = r.user_id
@@ -345,7 +345,7 @@ export async function GET(req: Request) {
         resultParams
       ),
       db.all<Record<string, unknown>>(
-        `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.accuracy,
+        `SELECT r.id, r.user_id, r.guest_id, r.language, r.mode, r.sub_mode, r.wpm, r.raw_wpm, r.accuracy,
                 r.consistency, r.chars_correct, r.chars_incorrect, r.chars_extra, r.chars_missed,
                 r.duration_sec, r.flag_reason, r.created_at, u.username,
                 CASE WHEN r.user_id IS NOT NULL THEN (
@@ -756,7 +756,12 @@ export async function GET(req: Request) {
       bySource: bySource.map((r) => ({ source: r.source, count: Number(r.count) })),
       recentTests: recentTests.map((r) => ({
         id: String(r.id),
-        username: r.username ? String(r.username) : "guest",
+        username: r.username
+          ? String(r.username)
+          : r.guest_id
+          ? `guest#${String(r.guest_id)}`
+          : "guest",
+        guestId: r.guest_id ? String(r.guest_id) : null,
         isGuest: !r.user_id,
         language: String(r.language),
         mode: String(r.mode),
@@ -771,7 +776,12 @@ export async function GET(req: Request) {
       flaggedResults: flaggedResults.map((r) => ({
         id: String(r.id),
         userId: r.user_id ? String(r.user_id) : null,
-        username: r.username ? String(r.username) : "guest",
+        guestId: r.guest_id ? String(r.guest_id) : null,
+        username: r.username
+          ? String(r.username)
+          : r.guest_id
+          ? `guest#${String(r.guest_id)}`
+          : "guest",
         language: String(r.language),
         mode: String(r.mode),
         subMode: String(r.sub_mode),

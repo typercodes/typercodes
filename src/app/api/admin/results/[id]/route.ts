@@ -32,7 +32,7 @@ export async function GET(
   const db = await getDb();
 
   const row = await db.first<Record<string, unknown>>(
-    `SELECT r.id, r.user_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
+    `SELECT r.id, r.user_id, r.guest_id, r.language, r.mode, r.sub_mode, r.source, r.wpm, r.raw_wpm,
             r.cpm, r.accuracy, r.consistency, r.chars_correct, r.chars_incorrect, r.chars_extra,
             r.chars_missed, r.duration_sec, r.syntax_dna_json, r.is_flagged, r.flag_reason,
             r.daily_date, r.created_at,
@@ -151,7 +151,12 @@ export async function GET(
     result: {
       id: String(row.id),
       userId,
-      username: row.username ? String(row.username) : "guest",
+      guestId: row.guest_id ? String(row.guest_id) : null,
+      username: row.username
+        ? String(row.username)
+        : row.guest_id
+        ? `guest#${String(row.guest_id)}`
+        : "guest",
       isGuest: !userId,
       language: String(row.language),
       mode: String(row.mode),
