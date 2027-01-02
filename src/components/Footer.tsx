@@ -34,7 +34,7 @@ export function Footer() {
       }`}
     >
       {/* Optional sponsor ad slot */}
-      <AdSlot placement="footer" />
+      <AdSlot placement="footer" className="mb-1" />
 
       {/* Centered shortcut legend (desktop only) */}
       {prefs.showKeyTips !== false && (

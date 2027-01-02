@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { Play } from "lucide-react";
 import { useApp } from "./AppContext";
 
@@ -12,10 +13,16 @@ export function AdSlot({
   placement: AdSlotPlacement;
   className?: string;
 }) {
+  const pathname = usePathname();
   const { prefs, siteSettings, isTypingActive } = useApp();
 
   if (isTypingActive) return null;
   if (prefs.adsMode === "off") return null;
+
+  // Never render footer/sidebar ads on the typing or race pages
+  if (placement !== "results" && (pathname === "/" || pathname.startsWith("/race"))) {
+    return null;
+  }
 
   const placements = prefs.adPlacements ?? { footer: false, results: true, sidebar: false };
   const enabledForPlacement =
@@ -45,7 +52,7 @@ export function AdSlot({
     return (
       <div
         aria-label="Ad"
-        className={`w-full max-w-[728px] mx-auto h-[90px] rounded-md bg-[var(--bg-alt)] flex items-center justify-center ${className}`}
+        className={`w-full max-w-[728px] mx-auto h-[84px] shrink-0 box-border rounded-md bg-[var(--bg-alt)] flex items-center justify-center ${className}`}
       >
         <span className="px-2.5 py-0.5 rounded bg-[var(--sub)]/45 text-[var(--bg)] font-bold text-lg tracking-tight select-none">
           Ad
@@ -94,7 +101,7 @@ export function AdSlot({
   return (
     <div
       aria-label="Advertisement"
-      className={`w-full max-w-[728px] mx-auto min-h-[88px] rounded-md overflow-hidden bg-[var(--text)] text-[var(--bg)] flex items-center justify-between gap-4 px-5 py-3 ${className}`}
+      className={`w-full max-w-[728px] mx-auto min-h-[84px] shrink-0 box-border rounded-md overflow-hidden bg-[var(--text)] text-[var(--bg)] flex items-center justify-between gap-4 px-5 py-3 ${className}`}
     >
       <div className="flex flex-col gap-0.5 min-w-0">
         <span className="text-[0.65rem] font-medium uppercase tracking-wider text-[var(--bg)]/55">

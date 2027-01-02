@@ -42,7 +42,6 @@ import { CustomTooltip } from "./ui/CustomTooltip";
 import { CustomCodeModal } from "./typing/CustomCodeModal";
 import { CustomAmountModal } from "./typing/CustomAmountModal";
 import { DailyStatusBar } from "./typing/DailyStatusBar";
-import { AdSlot } from "./AdSlot";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { applyCustomThemeToDom, applyThemeToDom, getVisibleThemes } from "@/lib/themes";
 import { CODE_FONT_MAP } from "@/lib/fonts";
@@ -4178,12 +4177,6 @@ export function TypingTest() {
 
       {/* Balanced bottom spacer so the code block sits centered like the screenshot */}
       <div className="h-[24px] shrink-0" />
-
-      {!startedAt && (
-        <div className="hidden 2xl:block fixed right-6 top-1/2 -translate-y-1/2 w-[230px] z-20">
-          <AdSlot placement="sidebar" />
-        </div>
-      )}
 
       {/* Custom Duration / Lines Modal */}
       <CustomAmountModal
