@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowUpRight, X } from "lucide-react";
+import { Play } from "lucide-react";
 import { useApp } from "./AppContext";
 
 export type AdSlotPlacement = "footer" | "results" | "sidebar";
@@ -13,7 +12,7 @@ export function AdSlot({
   placement: AdSlotPlacement;
   className?: string;
 }) {
-  const { prefs, updatePrefs, siteSettings, isTypingActive } = useApp();
+  const { prefs, siteSettings, isTypingActive } = useApp();
 
   if (isTypingActive) return null;
   if (prefs.adsMode === "off") return null;
@@ -24,110 +23,102 @@ export function AdSlot({
   if (!enabledForPlacement) return null;
 
   const ad = siteSettings.ads;
-  if (ad && ad.enabled === false) return null;
+  const hasActiveAd = Boolean(
+    ad?.enabled && ad.headline?.trim() && ad.ctaUrl?.trim()
+  );
 
-  const badge = ad?.badge || "sponsor";
-  const headline = ad?.headline || "reach thousands of developers daily on typer.codes";
-  const body =
-    ad?.body ||
-    "Minimalist, non-intrusive sponsor placements on results, footer, or sidebar.";
-  const ctaText = ad?.ctaText || "advertise here";
-  const ctaUrl = ad?.ctaUrl || "mailto:contact@typer.codes?subject=Sponsor%20typer.codes";
+  // Empty / unconfigured ad placeholder matching Monkeytype's dark Ad block
+  if (!hasActiveAd) {
+    if (placement === "sidebar") {
+      return (
+        <aside
+          aria-label="Ad"
+          className={`w-full h-[220px] rounded-md bg-[var(--bg-alt)] flex items-center justify-center ${className}`}
+        >
+          <span className="px-2.5 py-0.5 rounded bg-[var(--sub)]/45 text-[var(--bg)] font-bold text-lg tracking-tight select-none">
+            Ad
+          </span>
+        </aside>
+      );
+    }
+
+    return (
+      <div
+        aria-label="Ad"
+        className={`w-full max-w-[728px] mx-auto h-[90px] rounded-md bg-[var(--bg-alt)] flex items-center justify-center ${className}`}
+      >
+        <span className="px-2.5 py-0.5 rounded bg-[var(--sub)]/45 text-[var(--bg)] font-bold text-lg tracking-tight select-none">
+          Ad
+        </span>
+      </div>
+    );
+  }
+
+  const badge = ad?.badge?.trim() || "Ad";
+  const headline = ad!.headline.trim();
+  const body = ad?.body?.trim() || "";
+  const ctaText = ad?.ctaText?.trim() || "OPEN";
+  const ctaUrl = ad!.ctaUrl.trim();
   const isExternal = /^https?:\/\//i.test(ctaUrl);
-
-  const handleHideAds = () => {
-    updatePrefs({
-      adsMode: "off",
-      adPlacements: { footer: false, results: false, sidebar: false },
-    });
-  };
 
   if (placement === "sidebar") {
     return (
       <aside
-        aria-label="Sponsor"
-        className={`rounded-xl bg-[var(--bg-alt)] p-4 flex flex-col gap-2.5 text-xs ${className}`}
+        aria-label="Advertisement"
+        className={`w-full rounded-md overflow-hidden bg-[var(--text)] text-[var(--bg)] p-4 flex flex-col justify-between gap-3 ${className}`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[0.62rem] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--main)]">
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-[var(--bg)]/55">
             {badge}
           </span>
-          <button
-            type="button"
-            onClick={handleHideAds}
-            title="Hide ads"
-            className="text-[0.66rem] text-[var(--sub)] hover:text-[var(--text)] cursor-pointer inline-flex items-center gap-1"
-          >
-            <span>hide ads</span>
-            <X size={11} />
-          </button>
+          <div className="text-sm font-bold leading-snug text-[var(--bg)]">
+            {headline}
+          </div>
+          {body && (
+            <p className="text-xs text-[var(--bg)]/70 leading-relaxed">{body}</p>
+          )}
         </div>
-        <div className="text-[0.8rem] font-medium text-[var(--text)] leading-snug">{headline}</div>
-        <p className="text-[0.7rem] text-[var(--sub)] leading-relaxed">{body}</p>
-        {isExternal ? (
-          <a
-            href={ctaUrl}
-            target="_blank"
-            rel="noreferrer noopener sponsored"
-            className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3 w-fit mt-0.5"
-          >
-            <span>{ctaText}</span>
-            <ArrowUpRight size={12} />
-          </a>
-        ) : (
-          <a
-            href={ctaUrl}
-            className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3 w-fit mt-0.5"
-          >
-            <span>{ctaText}</span>
-            <ArrowUpRight size={12} />
-          </a>
-        )}
+        <a
+          href={ctaUrl}
+          target={isExternal ? "_blank" : undefined}
+          rel={isExternal ? "noreferrer noopener sponsored" : undefined}
+          className="bg-[#1fb36a] hover:bg-[#199e5c] text-white font-semibold uppercase tracking-wide text-xs px-5 py-2 rounded-full inline-flex items-center justify-center gap-1.5 transition-colors w-full"
+        >
+          <span>{ctaText}</span>
+          <Play size={11} fill="currentColor" strokeWidth={0} />
+        </a>
       </aside>
     );
   }
 
   return (
     <div
-      aria-label="Sponsor"
-      className={`w-full rounded-xl bg-[var(--bg-alt)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs ${className}`}
+      aria-label="Advertisement"
+      className={`w-full max-w-[728px] mx-auto min-h-[88px] rounded-md overflow-hidden bg-[var(--text)] text-[var(--bg)] flex items-center justify-between gap-4 px-5 py-3 ${className}`}
     >
-      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-        <span className="text-[0.62rem] uppercase tracking-wider px-1.5 py-0.5 rounded bg-[var(--bg)] text-[var(--main)] shrink-0">
+      <div className="flex flex-col gap-0.5 min-w-0">
+        <span className="text-[0.65rem] font-medium uppercase tracking-wider text-[var(--bg)]/55">
           {badge}
         </span>
-        <span className="text-[var(--text)] font-medium">{headline}</span>
-        <span className="text-[var(--sub)] hidden sm:inline">{body}</span>
-      </div>
-      <div className="flex items-center gap-2 shrink-0">
-        {isExternal ? (
-          <a
-            href={ctaUrl}
-            target="_blank"
-            rel="noreferrer noopener sponsored"
-            className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3"
-          >
-            <span>{ctaText}</span>
-            <ArrowUpRight size={12} />
-          </a>
-        ) : (
-          <a href={ctaUrl} className="tc-mt-btn bg-[var(--bg)] text-xs py-1.5 px-3">
-            <span>{ctaText}</span>
-            <ArrowUpRight size={12} />
-          </a>
+        <span className="text-sm sm:text-base font-bold text-[var(--bg)] truncate">
+          {headline}
+        </span>
+        {body && (
+          <span className="text-xs text-[var(--bg)]/70 truncate hidden sm:inline">
+            {body}
+          </span>
         )}
-        <Link
-          href="/settings#appearance"
-          onClick={(e) => {
-            e.preventDefault();
-            handleHideAds();
-          }}
-          className="text-[0.68rem] text-[var(--sub)] hover:text-[var(--text)] px-1.5 py-1"
-          title="Turn off ads"
-        >
-          hide ads
-        </Link>
       </div>
+
+      <a
+        href={ctaUrl}
+        target={isExternal ? "_blank" : undefined}
+        rel={isExternal ? "noreferrer noopener sponsored" : undefined}
+        className="bg-[#1fb36a] hover:bg-[#199e5c] text-white font-semibold uppercase tracking-wide text-sm px-6 py-2.5 rounded-full inline-flex items-center gap-2 shrink-0 transition-colors"
+      >
+        <span>{ctaText}</span>
+        <Play size={12} fill="currentColor" strokeWidth={0} />
+      </a>
     </div>
   );
 }

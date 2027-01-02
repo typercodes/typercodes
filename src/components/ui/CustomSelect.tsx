@@ -228,7 +228,7 @@ export function CustomSelect({
                 ? { bottom: `${window.innerHeight - activeCoords.top}px` }
                 : { top: `${activeCoords.top}px` }),
             }}
-            className={`z-[90] rounded-lg bg-[var(--bg-alt)] overflow-hidden ${
+            className={`z-[90] rounded-lg tc-popover-surface overflow-hidden ${
               activeCoords.openUp ? "origin-bottom" : "origin-top"
             } ${menuClosing ? "tc-popover-out pointer-events-none" : "tc-popover-in"}`}
           >

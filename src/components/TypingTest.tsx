@@ -629,17 +629,18 @@ export function TypingTest() {
   }, []);
 
   const activeTimeLimit = overrideTimeSec ?? prefs.timeSubMode;
+  const isInfiniteTime = prefs.mode === "time" && overrideTimeSec === 0;
 
   const targetLinesForMode = useMemo(() => {
     if (prefs.mode === "lines") return overrideLines ?? prefs.linesSubMode;
     if (prefs.mode === "snippet") {
       return prefs.snippetSubMode === "short" ? 8 : prefs.snippetSubMode === "long" ? 26 : 15;
     }
-    if (prefs.mode === "time") return activeTimeLimit >= 60 ? 28 : 18;
+    if (prefs.mode === "time") return isInfiniteTime || activeTimeLimit >= 60 ? 28 : 18;
     if (prefs.mode === "github") return 14;
     if (prefs.mode === "daily") return 16;
     return 14;
-  }, [prefs.mode, prefs.linesSubMode, prefs.snippetSubMode, activeTimeLimit, overrideLines]);
+  }, [prefs.mode, prefs.linesSubMode, prefs.snippetSubMode, activeTimeLimit, isInfiniteTime, overrideLines]);
 
   const markKeying = useCallback(() => {
     setIsKeying(true);
@@ -1319,7 +1320,9 @@ export function TypingTest() {
 
       const subMode =
         prefs.mode === "time"
-          ? `${activeTimeLimit}`
+          ? isInfiniteTime
+            ? "infinite"
+            : `${activeTimeLimit}`
           : prefs.mode === "lines"
           ? `${overrideLines ?? prefs.linesSubMode}`
           : prefs.mode === "snippet"
@@ -1678,7 +1681,7 @@ export function TypingTest() {
         }
       }
 
-      if (prefs.mode === "time") {
+      if (prefs.mode === "time" && !isInfiniteTime) {
         const remaining = activeTimeLimit - wholeSec;
         if (
           prefs.playTimeWarning > 0 &&
@@ -1696,7 +1699,17 @@ export function TypingTest() {
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [activeTimeLimit, code, computeCharStats, finishTest, finished, pageActive, prefs.minAccMode, prefs.minAccPercent, prefs.minSpeedMode, prefs.minSpeedWpm, prefs.mode, prefs.playTimeWarning, prefs.soundVolume, resetSessionState, startedAt]);
+  }, [activeTimeLimit, code, computeCharStats, finishTest, finished, isInfiniteTime, pageActive, prefs.minAccMode, prefs.minAccPercent, prefs.minSpeedMode, prefs.minSpeedWpm, prefs.mode, prefs.playTimeWarning, prefs.soundVolume, resetSessionState, startedAt]);
+
+  useEffect(() => {
+    const onBailOut = () => {
+      if (startedAt && !finished) {
+        void finishTest(typedRef.current);
+      }
+    };
+    window.addEventListener("typercodes:bail-out", onBailOut);
+    return () => window.removeEventListener("typercodes:bail-out", onBailOut);
+  }, [finishTest, finished, startedAt]);
 
   // In time mode, seamlessly append another snippet when nearing the end
   useEffect(() => {
@@ -3076,7 +3089,11 @@ export function TypingTest() {
   const activeLang = LANGUAGE_MAP[effectiveLanguage];
   const primaryTimerText =
     prefs.mode === "time"
-      ? String(timeLeft)
+      ? isInfiniteTime
+        ? elapsedWholeSec >= 60
+          ? `${Math.floor(elapsedWholeSec / 60)}:${String(elapsedWholeSec % 60).padStart(2, "0")}`
+          : String(elapsedWholeSec)
+        : String(timeLeft)
       : prefs.mode === "zen"
       ? `${elapsedWholeSec}`
       : `${currentLineNum}/${totalLinesNum}`;
@@ -3092,7 +3109,9 @@ export function TypingTest() {
 
   const progressPct =
     prefs.mode === "time"
-      ? Math.min(100, Math.max(0, (elapsedWholeSec / Math.max(1, activeTimeLimit)) * 100))
+      ? isInfiniteTime
+        ? 0
+        : Math.min(100, Math.max(0, (elapsedWholeSec / Math.max(1, activeTimeLimit)) * 100))
       : prefs.mode === "zen"
       ? 0
       : Math.min(100, Math.max(0, (typed.length / Math.max(1, code.length)) * 100));
@@ -3359,7 +3378,7 @@ export function TypingTest() {
               ref={moreModesMenuRef}
               role="menu"
               style={{ left: moreModesPos.left, top: moreModesPos.top }}
-              className="fixed z-40 w-36 rounded-lg bg-[var(--bg-alt)] p-1.5 flex flex-col gap-0.5 tc-modal-panel"
+              className="fixed z-40 w-36 rounded-lg tc-popover-surface p-1.5 flex flex-col gap-0.5 tc-modal-panel"
             >
               <CustomTooltip
                 className="flex w-full"
@@ -3427,7 +3446,7 @@ export function TypingTest() {
                     updatePrefs({ timeSubMode: sec });
                   }}
                   className={`cursor-pointer transition-colors duration-150 ${
-                    !overrideTimeSec && prefs.timeSubMode === sec
+                    overrideTimeSec === null && prefs.timeSubMode === sec
                       ? "text-[var(--main)]"
                       : "text-[var(--sub)] hover:text-[var(--text)]"
                   }`}
@@ -3491,7 +3510,7 @@ export function TypingTest() {
                 title={prefs.mode === "time" ? "custom duration" : prefs.mode === "lines" ? "custom line count" : "custom code"}
                 aria-label="custom option"
                 className={`cursor-pointer transition-colors duration-150 ${
-                  (prefs.mode === "time" && overrideTimeSec) || (prefs.mode === "lines" && overrideLines)
+                  (prefs.mode === "time" && overrideTimeSec !== null) || (prefs.mode === "lines" && overrideLines)
                     ? "text-[var(--main)]"
                     : "text-[var(--sub)] hover:text-[var(--text)]"
                 }`}

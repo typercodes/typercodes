@@ -49,12 +49,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   },
   seasonal: { ...DEFAULT_SEASONAL_SETTINGS },
   ads: {
-    enabled: true,
-    badge: "sponsor",
-    headline: "reach thousands of developers daily on typer.codes",
-    body: "Minimalist, non-intrusive sponsor placements on results, footer, or sidebar.",
-    ctaText: "advertise here",
-    ctaUrl: "mailto:contact@typer.codes?subject=Sponsor%20typer.codes",
+    enabled: false,
+    badge: "Ad",
+    headline: "",
+    body: "",
+    ctaText: "OPEN",
+    ctaUrl: "",
   },
 };
 

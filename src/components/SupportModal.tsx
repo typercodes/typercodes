@@ -1,27 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { Check, HandCoins, Mail, Share2, Star } from "lucide-react";
+import { HandCoins, Mail, Megaphone, Star } from "lucide-react";
 import { useAnimatedPresence } from "@/lib/useAnimatedPresence";
 import { useApp } from "./AppContext";
 
 export function SupportModal() {
-  const { supportOpen, setSupportOpen, siteSettings } = useApp();
+  const { supportOpen, setSupportOpen, siteSettings, openPalette } = useApp();
   const { mounted, closing } = useAnimatedPresence(supportOpen, 130);
-  const [copied, setCopied] = useState(false);
 
   if (!mounted) return null;
 
   const handleClose = () => setSupportOpen(false);
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText("https://typer.codes");
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // ignore
-    }
+  const handleEnableAds = () => {
+    setSupportOpen(false);
+    openPalette("ads");
   };
 
   const rawDonateUrl = siteSettings.donationUrl?.trim() || "";
@@ -76,15 +69,11 @@ export function SupportModal() {
 
           <button
             type="button"
-            onClick={handleCopy}
+            onClick={handleEnableAds}
             className="tc-mt-btn flex-col gap-3 py-6 px-3 rounded-xl text-[0.86rem]"
           >
-            {copied ? (
-              <Check size={24} strokeWidth={1.75} />
-            ) : (
-              <Share2 size={24} strokeWidth={1.75} />
-            )}
-            <span>{copied ? "copied" : "share link"}</span>
+            <Megaphone size={24} strokeWidth={1.75} />
+            <span>enable ads</span>
           </button>
 
           <a

@@ -18,6 +18,7 @@ import {
   Info,
   Keyboard,
   Loader2,
+  Megaphone,
   Palette,
   RotateCw,
   Search,
@@ -87,6 +88,7 @@ type PaletteView =
   | "funbox"
   | "keymap"
   | "live"
+  | "ads"
   | "players"
   | "auto-write";
 
@@ -770,7 +772,32 @@ export function CommandPalette() {
         action: () => jumpToView("pace"),
       },
 
+      {
+        id: "open-ads",
+        label: "ads...",
+        group: "customize",
+        hint: prefs.adsMode || "result",
+        keywords: ["ads", "ad", "sponsor", "sellout", "banner"],
+        icon: <Megaphone {...ICON_PROPS} />,
+        action: () => jumpToView("ads"),
+      },
+
       // Actions
+      {
+        id: "action-bail-out",
+        label: "Bail Out",
+        group: "actions",
+        hint: "finish infinite / active test",
+        keywords: ["bail", "bail out", "stop", "finish", "end", "infinite"],
+        icon: <Zap {...ICON_PROPS} />,
+        recordRecent: false,
+        action: () => {
+          closePalette();
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("typercodes:bail-out"));
+          }
+        },
+      },
       {
         id: "action-restart",
         label: "restart test",
@@ -1608,6 +1635,25 @@ export function CommandPalette() {
       );
     }
 
+    if (effectiveView === "ads") {
+      return settingOptionItems
+        .filter((it) => it.id.startsWith("cfg-ads-"))
+        .map((it) => ({
+          ...it,
+          label: it.optionValue || it.label,
+          parentLabel: undefined,
+          optionValue: undefined,
+          hint:
+            it.id === "cfg-ads-off"
+              ? "hide all ads"
+              : it.id === "cfg-ads-result"
+              ? "show on results screen"
+              : it.id === "cfg-ads-on"
+              ? "show on results & footer"
+              : "show everywhere including sidebar",
+        }));
+    }
+
     if (effectiveView === "players") {
       if (!effectiveQuery.trim()) {
         return [
@@ -1851,6 +1897,8 @@ export function CommandPalette() {
   const placeholderText =
     isAutoWriteView
       ? "Auto-write controls (admin only)"
+      : effectiveView === "ads"
+      ? "Ads..."
       : effectiveView === "players"
       ? "Search username..."
       : effectiveView === "root"
@@ -1870,7 +1918,7 @@ export function CommandPalette() {
         role="dialog"
         aria-modal="true"
         aria-label="Command menu"
-        className={`w-full max-w-[620px] rounded-xl bg-[var(--bg-alt)] overflow-hidden ${
+        className={`w-full max-w-[620px] rounded-xl tc-popover-surface overflow-hidden ${
           closing ? "tc-modal-panel-out" : "tc-modal-panel"
         }`}
         onMouseDown={(e) => e.stopPropagation()}
