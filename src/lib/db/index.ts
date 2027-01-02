@@ -48,6 +48,14 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
     defaultLines: 12,
   },
   seasonal: { ...DEFAULT_SEASONAL_SETTINGS },
+  ads: {
+    enabled: true,
+    badge: "sponsor",
+    headline: "reach thousands of developers daily on typer.codes",
+    body: "Minimalist, non-intrusive sponsor placements on results, footer, or sidebar.",
+    ctaText: "advertise here",
+    ctaUrl: "mailto:contact@typer.codes?subject=Sponsor%20typer.codes",
+  },
 };
 
 const INITIAL_GITHUB_SOURCES: Array<{
@@ -1017,6 +1025,10 @@ export async function getSiteSettings(): Promise<SiteSettingsDTO> {
         ...(parsed.generatorDefaults ?? {}),
       },
       seasonal: sanitizeSeasonalSettings(parsed.seasonal, DEFAULT_SEASONAL_SETTINGS),
+      ads: {
+        ...DEFAULT_SITE_SETTINGS.ads!,
+        ...(parsed.ads && typeof parsed.ads === "object" ? parsed.ads : {}),
+      },
     };
     if (db.driver === "sqlite") {
       globalForDb.__typercodesSettingsCache = { data: result, expiresAt: nowMs + CACHE_TTL_MS };

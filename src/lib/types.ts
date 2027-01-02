@@ -146,7 +146,25 @@ export type FontFamilyId =
 export type FontWeightSetting = 400 | 500 | 600;
 export type TypedEffectMode = "keep" | "fade" | "hide" | "dots";
 export type TypingSpeedUnit = "wpm" | "cpm" | "wps" | "cps";
-export type CanvasWidthMode = "compact" | "default" | "wide" | "full";
+export type CanvasWidthMode = "compact" | "default" | "wide" | "full" | "ultrawide" | "screen";
+export type CanvasHeightMode = "compact" | "normal" | "tall" | "screen";
+export type CaretWidthMode = "thin" | "normal" | "thick";
+export type AdsMode = "off" | "result" | "on" | "sellout";
+
+export interface AdPlacementPrefs {
+  footer: boolean;
+  results: boolean;
+  sidebar: boolean;
+}
+
+export interface SponsorAdConfig {
+  enabled: boolean;
+  badge: string;
+  headline: string;
+  body: string;
+  ctaText: string;
+  ctaUrl: string;
+}
 export type RandomThemeMode = "off" | "on" | "favorite" | "light" | "dark" | "custom" | "auto";
 export type CustomBackgroundFit = "cover" | "contain" | "max";
 export type TimeWarningSeconds = 0 | 1 | 3 | 5 | 10;
@@ -463,6 +481,10 @@ export interface UserPreferences {
   alwaysShowWordsHistory: boolean;
   hideFooter: boolean;
   hideModeBar: boolean;
+  canvasHeight: CanvasHeightMode;
+  caretWidth: CaretWidthMode;
+  adsMode: AdsMode;
+  adPlacements: AdPlacementPrefs;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -588,6 +610,10 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   alwaysShowWordsHistory: false,
   hideFooter: false,
   hideModeBar: false,
+  canvasHeight: "normal",
+  caretWidth: "normal",
+  adsMode: "result",
+  adPlacements: { footer: false, results: true, sidebar: false },
 };
 
 export interface AnnouncementDTO {
@@ -770,6 +796,7 @@ export interface SiteSettingsDTO {
     defaultLines: number;
   };
   seasonal: SeasonalSettings;
+  ads?: SponsorAdConfig;
 }
 
 export type PartnerThemeStatus =

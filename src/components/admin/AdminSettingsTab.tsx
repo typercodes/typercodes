@@ -95,6 +95,19 @@ export function AdminSettingsTab({
   askConfirm,
 }: AdminSettingsTabProps) {
   const [subTab, setSubTab] = useState<SettingsSubTab>("general");
+  const [adEnabledDraft, setAdEnabledDraft] = useState(settings.ads?.enabled !== false);
+  const [adBadgeDraft, setAdBadgeDraft] = useState(settings.ads?.badge || "sponsor");
+  const [adHeadlineDraft, setAdHeadlineDraft] = useState(
+    settings.ads?.headline || "reach thousands of developers daily on typer.codes"
+  );
+  const [adBodyDraft, setAdBodyDraft] = useState(
+    settings.ads?.body ||
+      "Minimalist, non-intrusive sponsor placements on results, footer, or sidebar."
+  );
+  const [adCtaTextDraft, setAdCtaTextDraft] = useState(settings.ads?.ctaText || "advertise here");
+  const [adCtaUrlDraft, setAdCtaUrlDraft] = useState(
+    settings.ads?.ctaUrl || "mailto:contact@typer.codes?subject=Sponsor%20typer.codes"
+  );
 
   const seasonal = settings.seasonal;
   const effectiveSeason = resolveEffectiveSeason(seasonal);
@@ -330,6 +343,90 @@ export function AdminSettingsTab({
                 Active link: <span className="text-[var(--main)] break-all">{settings.donationUrl}</span>
               </div>
             )}
+          </div>
+
+          <div className="pt-4 border-t border-[var(--bg)] flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-xs text-[var(--text)]">sponsor &amp; ad space</div>
+                <div className="text-[0.68rem] text-[var(--sub)]">
+                  Configure sponsor copy shown to users who keep ads enabled on results, footer, or sidebar.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdEnabledDraft((v) => !v)}
+                className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                  adEnabledDraft
+                    ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                    : "bg-[var(--bg)] text-[var(--sub)]"
+                }`}
+              >
+                {adEnabledDraft ? "ads enabled" : "ads disabled"}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                maxLength={24}
+                value={adBadgeDraft}
+                onChange={(e) => setAdBadgeDraft(e.target.value)}
+                placeholder="badge (e.g. sponsor)"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+              <input
+                type="text"
+                maxLength={32}
+                value={adCtaTextDraft}
+                onChange={(e) => setAdCtaTextDraft(e.target.value)}
+                placeholder="CTA button label"
+                className="tc-input bg-[var(--bg)] text-xs py-2"
+              />
+              <input
+                type="text"
+                maxLength={120}
+                value={adHeadlineDraft}
+                onChange={(e) => setAdHeadlineDraft(e.target.value)}
+                placeholder="sponsor headline"
+                className="tc-input bg-[var(--bg)] text-xs py-2 sm:col-span-2"
+              />
+              <input
+                type="text"
+                maxLength={180}
+                value={adBodyDraft}
+                onChange={(e) => setAdBodyDraft(e.target.value)}
+                placeholder="short sponsor description"
+                className="tc-input bg-[var(--bg)] text-xs py-2 sm:col-span-2"
+              />
+              <input
+                type="text"
+                maxLength={300}
+                value={adCtaUrlDraft}
+                onChange={(e) => setAdCtaUrlDraft(e.target.value)}
+                placeholder="https://... or mailto:contact@typer.codes"
+                className="tc-input bg-[var(--bg)] text-xs py-2 sm:col-span-2"
+              />
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() =>
+                  void onSaveSettings({
+                    ads: {
+                      enabled: adEnabledDraft,
+                      badge: adBadgeDraft.trim() || "sponsor",
+                      headline: adHeadlineDraft.trim() || "sponsor typer.codes",
+                      body: adBodyDraft.trim(),
+                      ctaText: adCtaTextDraft.trim() || "learn more",
+                      ctaUrl: adCtaUrlDraft.trim(),
+                    },
+                  })
+                }
+                className="tc-btn-primary text-xs py-2 px-4"
+              >
+                save sponsor ad
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -423,6 +423,17 @@ export function AppProvider({
     setAdminAutoWrite((prev) => ({ ...prev, ...patch }));
   }, []);
 
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const maxW =
+      prefs.maxLineWidth === "screen"
+        ? "98vw"
+        : prefs.maxLineWidth === "ultrawide"
+        ? "92vw"
+        : "1380px";
+    document.documentElement.style.setProperty("--tc-shell-max-w", maxW);
+  }, [prefs.maxLineWidth]);
+
   const stopAdminAutoWrite = useCallback(() => {
     setAdminAutoWrite((prev) => (prev.enabled ? { ...prev, enabled: false } : prev));
   }, []);

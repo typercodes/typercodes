@@ -42,6 +42,7 @@ import { CustomTooltip } from "./ui/CustomTooltip";
 import { CustomCodeModal } from "./typing/CustomCodeModal";
 import { CustomAmountModal } from "./typing/CustomAmountModal";
 import { DailyStatusBar } from "./typing/DailyStatusBar";
+import { AdSlot } from "./AdSlot";
 import { playKeySound, playTimeWarningTick } from "@/lib/sound";
 import { applyCustomThemeToDom, applyThemeToDom, getVisibleThemes } from "@/lib/themes";
 import { CODE_FONT_MAP } from "@/lib/fonts";
@@ -3144,7 +3145,28 @@ export function TypingTest() {
       ? "max-w-[960px]"
       : prefs.maxLineWidth === "default"
       ? "max-w-[1260px]"
+      : prefs.maxLineWidth === "ultrawide"
+      ? "max-w-[92vw]"
+      : prefs.maxLineWidth === "screen"
+      ? "max-w-[98vw]"
       : "max-w-full";
+
+  const canvasHeightClass =
+    prefs.canvasHeight === "compact"
+      ? prefs.showAllLines
+        ? "min-h-[220px] sm:min-h-[280px]"
+        : "h-[220px] sm:h-[280px]"
+      : prefs.canvasHeight === "tall"
+      ? prefs.showAllLines
+        ? "min-h-[340px] sm:min-h-[520px]"
+        : "h-[340px] sm:h-[520px]"
+      : prefs.canvasHeight === "screen"
+      ? prefs.showAllLines
+        ? "min-h-[62dvh] sm:min-h-[74dvh]"
+        : "h-[62dvh] sm:h-[74dvh]"
+      : prefs.showAllLines
+      ? "min-h-[260px] sm:min-h-[380px]"
+      : "h-[260px] sm:h-[380px]";
 
   const showFocusOverlay = showOutOfFocus && prefs.showOutOfFocusWarning && !partnerLiveEditor?.active;
 
@@ -3663,9 +3685,7 @@ export function TypingTest() {
           className={`relative w-full ${
             prefs.tapeMode !== "off"
               ? "h-[140px] sm:h-[170px]"
-              : prefs.showAllLines
-              ? "min-h-[260px] sm:min-h-[380px]"
-              : "h-[260px] sm:h-[380px]"
+              : canvasHeightClass
           } cursor-text select-none ${errorPulse > 0 && prefs.errorShake !== false ? "tc-error-shake" : ""}`}
           onAnimationEnd={() => setErrorPulse(0)}
         >
@@ -3722,9 +3742,7 @@ export function TypingTest() {
             className={`relative overflow-hidden tc-focus-canvas ${
               prefs.tapeMode !== "off"
                 ? "h-[140px] sm:h-[170px] flex items-center"
-                : prefs.showAllLines
-                ? "min-h-[260px] sm:min-h-[380px]"
-                : "h-[260px] sm:h-[380px]"
+                : canvasHeightClass
             } ${funboxCanvasClass}`}
           >
             {loading && !code ? (
@@ -3829,7 +3847,13 @@ export function TypingTest() {
                             transition: "opacity 125ms ease",
                           }),
                       width:
-                        prefs.caretStyle === "line" ? "0.1em" : `${caretPos.width}px`,
+                        prefs.caretStyle === "line"
+                          ? prefs.caretWidth === "thin"
+                            ? "0.07em"
+                            : prefs.caretWidth === "thick"
+                            ? "0.19em"
+                            : "0.11em"
+                          : `${caretPos.width}px`,
                       height:
                         prefs.caretStyle === "underline"
                           ? "3px"
@@ -4135,6 +4159,12 @@ export function TypingTest() {
 
       {/* Balanced bottom spacer so the code block sits centered like the screenshot */}
       <div className="h-[24px] shrink-0" />
+
+      {!startedAt && (
+        <div className="hidden 2xl:block fixed right-6 top-1/2 -translate-y-1/2 w-[230px] z-20">
+          <AdSlot placement="sidebar" />
+        </div>
+      )}
 
       {/* Custom Duration / Lines Modal */}
       <CustomAmountModal

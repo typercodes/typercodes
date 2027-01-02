@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useApp } from "./AppContext";
 import { GithubIcon } from "./GithubIcon";
+import { AdSlot } from "./AdSlot";
 import { DiscordIcon, InstagramIcon, TikTokIcon, XIcon } from "./SocialIcons";
 import { findThemeById } from "@/lib/themes";
 import { CODE_FONT_MAP } from "@/lib/fonts";
@@ -32,6 +33,9 @@ export function Footer() {
         isTypingActive ? "opacity-0 translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
       }`}
     >
+      {/* Optional sponsor ad slot */}
+      <AdSlot placement="footer" />
+
       {/* Centered shortcut legend (desktop only) */}
       {prefs.showKeyTips !== false && (
         <div

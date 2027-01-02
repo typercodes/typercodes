@@ -1280,6 +1280,48 @@ export function CommandPalette() {
     addBool("cfg-alwayshist", "Always show typed history", <Eye {...ICON_PROPS} />, prefs.alwaysShowWordsHistory, (alwaysShowWordsHistory) => updatePrefs({ alwaysShowWordsHistory }));
     addBool("cfg-hidemodebar", "Hide mode bar", <Eye {...ICON_PROPS} />, prefs.hideModeBar, (hideModeBar) => updatePrefs({ hideModeBar }));
     addBool("cfg-hidefooter", "Hide footer", <Eye {...ICON_PROPS} />, prefs.hideFooter, (hideFooter) => updatePrefs({ hideFooter }));
+    addEnum("cfg-fontsize", "Font size", <Type {...ICON_PROPS} />, prefs.fontSize, [
+      { val: 18, label: "18px" },
+      { val: 24, label: "24px" },
+      { val: 30, label: "30px" },
+      { val: 38, label: "38px" },
+      { val: 48, label: "48px" },
+      { val: 60, label: "60px" },
+    ], (fontSize) => updatePrefs({ fontSize }));
+    addEnum("cfg-canvasw", "Canvas width", <SlidersHorizontal {...ICON_PROPS} />, prefs.maxLineWidth, [
+      { val: "compact", label: "compact" },
+      { val: "default", label: "default" },
+      { val: "wide", label: "wide" },
+      { val: "ultrawide", label: "ultrawide" },
+      { val: "screen", label: "screen" },
+    ], (maxLineWidth) => updatePrefs({ maxLineWidth }));
+    addEnum("cfg-canvash", "Canvas height", <SlidersHorizontal {...ICON_PROPS} />, prefs.canvasHeight || "normal", [
+      { val: "compact", label: "compact" },
+      { val: "normal", label: "normal" },
+      { val: "tall", label: "tall" },
+      { val: "screen", label: "screen" },
+    ], (canvasHeight) => updatePrefs({ canvasHeight }));
+    addEnum("cfg-caretw", "Caret width", <SlidersHorizontal {...ICON_PROPS} />, prefs.caretWidth || "normal", [
+      { val: "thin", label: "thin" },
+      { val: "normal", label: "normal" },
+      { val: "thick", label: "thick" },
+    ], (caretWidth) => updatePrefs({ caretWidth }));
+    addEnum("cfg-ads", "Ads", <Sparkles {...ICON_PROPS} />, prefs.adsMode || "result", [
+      { val: "off", label: "off" },
+      { val: "result", label: "result" },
+      { val: "on", label: "on" },
+      { val: "sellout", label: "sellout" },
+    ], (adsMode) => {
+      const adPlacements =
+        adsMode === "off"
+          ? { footer: false, results: false, sidebar: false }
+          : adsMode === "result"
+          ? { footer: false, results: true, sidebar: false }
+          : adsMode === "on"
+          ? { footer: true, results: true, sidebar: false }
+          : { footer: true, results: true, sidebar: true };
+      updatePrefs({ adsMode, adPlacements });
+    });
 
     return items;
   }, [closePalette, prefs, updatePrefs]);

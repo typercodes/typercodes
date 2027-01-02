@@ -97,8 +97,11 @@ import { playKeySound, playTimeWarningTick, preloadSoundPack, previewKeySound } 
 import { ScrollToTop } from "@/components/ScrollToTop";
 import {
   DEFAULT_CUSTOM_THEME,
+  type AdsMode,
+  type CanvasHeightMode,
   type CanvasWidthMode,
   type CaretStyle,
+  type CaretWidthMode,
   type ConfidenceMode,
   type CustomBackgroundFit,
   type CustomThemeColors,
@@ -1549,6 +1552,23 @@ function SettingsContent() {
         </SettingRow>
 
         <SettingRow
+          icon={<TextCursor size={13} />}
+          title="caret width"
+          description="Adjust the thickness of the line caret."
+          visible={prefs.caretStyle === "line" && match("caret width", "thin", "thick", "caret")}
+        >
+          <SegmentedButtons<CaretWidthMode>
+            value={prefs.caretWidth || "normal"}
+            onChange={(caretWidth) => updatePrefs({ caretWidth })}
+            options={[
+              { id: "thin", label: "thin" },
+              { id: "normal", label: "normal" },
+              { id: "thick", label: "thick" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
           icon={<FastForward size={13} />}
           title="pace caret"
           description='Displays a second ghost caret moving at a constant speed. "pb" uses your personal best for the current language.'
@@ -1875,19 +1895,37 @@ function SettingsContent() {
           description={`Adjust the code canvas font size (${prefs.fontSize}px).`}
           visible={match("font size", "text", "appearance")}
         >
-          <div className="flex items-center gap-4">
-            <span className="text-xs text-[var(--sub)] tabular-nums w-10">
-              {prefs.fontSize}px
-            </span>
-            <CustomSlider
-              min={16}
-              max={38}
-              step={1}
-              value={prefs.fontSize}
-              ariaLabel="Font size"
-              onChange={(fontSize) => updatePrefs({ fontSize })}
-              className="flex-1"
-            />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-4">
+              <span className="text-xs text-[var(--sub)] tabular-nums w-10">
+                {prefs.fontSize}px
+              </span>
+              <CustomSlider
+                min={14}
+                max={64}
+                step={1}
+                value={prefs.fontSize}
+                ariaLabel="Font size"
+                onChange={(fontSize) => updatePrefs({ fontSize })}
+                className="flex-1"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[18, 24, 30, 38, 48, 60].map((sz) => (
+                <button
+                  key={sz}
+                  type="button"
+                  onClick={() => updatePrefs({ fontSize: sz })}
+                  className={`px-2 py-1 rounded text-[0.7rem] cursor-pointer transition-colors ${
+                    prefs.fontSize === sz
+                      ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                      : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                  }`}
+                >
+                  {sz}px
+                </button>
+              ))}
+            </div>
           </div>
         </SettingRow>
 
@@ -2288,8 +2326,8 @@ function SettingsContent() {
         <SettingRow
           icon={<AlignLeft size={13} />}
           title="canvas width"
-          description="Control the maximum width of the typing canvas on larger screens."
-          visible={match("canvas width", "max line width", "wide", "compact", "full", "appearance")}
+          description="Control the maximum width of the typing canvas. Choose ultrawide or screen to fill your display."
+          visible={match("canvas width", "max line width", "wide", "compact", "full", "ultrawide", "screen", "appearance")}
         >
           <SegmentedButtons<CanvasWidthMode>
             value={prefs.maxLineWidth}
@@ -2298,9 +2336,96 @@ function SettingsContent() {
               { id: "compact", label: "compact" },
               { id: "default", label: "default" },
               { id: "wide", label: "wide" },
-              { id: "full", label: "full" },
+              { id: "ultrawide", label: "ultrawide" },
+              { id: "screen", label: "screen" },
             ]}
           />
+        </SettingRow>
+
+        <SettingRow
+          icon={<AlignLeft size={13} />}
+          title="canvas height"
+          description="Adjust the vertical height of the typing canvas, up to near full-screen height."
+          visible={match("canvas height", "tall", "screen", "size", "appearance")}
+        >
+          <SegmentedButtons<CanvasHeightMode>
+            value={prefs.canvasHeight || "normal"}
+            onChange={(canvasHeight) => updatePrefs({ canvasHeight })}
+            options={[
+              { id: "compact", label: "compact" },
+              { id: "normal", label: "normal" },
+              { id: "tall", label: "tall" },
+              { id: "screen", label: "screen" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Star size={13} />}
+          title="ads & sponsor placements"
+          description="Choose whether to support typer.codes with non-intrusive sponsor placements, and pick exactly where they appear."
+          visible={match("ads", "sponsor", "sellout", "footer", "results", "sidebar", "appearance")}
+        >
+          <div className="flex flex-col gap-2">
+            <SegmentedButtons<AdsMode>
+              value={prefs.adsMode || "result"}
+              onChange={(adsMode) => {
+                const nextPlacements =
+                  adsMode === "off"
+                    ? { footer: false, results: false, sidebar: false }
+                    : adsMode === "result"
+                    ? { footer: false, results: true, sidebar: false }
+                    : adsMode === "on"
+                    ? { footer: true, results: true, sidebar: false }
+                    : { footer: true, results: true, sidebar: true };
+                updatePrefs({ adsMode, adPlacements: nextPlacements });
+              }}
+              options={[
+                { id: "off", label: "off" },
+                { id: "result", label: "result" },
+                { id: "on", label: "on" },
+                { id: "sellout", label: "sellout" },
+              ]}
+            />
+            {(prefs.adsMode || "result") !== "off" && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {(
+                  [
+                    { key: "results", label: "results page" },
+                    { key: "footer", label: "footer" },
+                    { key: "sidebar", label: "sidebar" },
+                  ] as const
+                ).map((spot) => {
+                  const active = Boolean(prefs.adPlacements?.[spot.key]);
+                  return (
+                    <button
+                      key={spot.key}
+                      type="button"
+                      onClick={() =>
+                        updatePrefs({
+                          adPlacements: {
+                            ...(prefs.adPlacements ?? {
+                              footer: false,
+                              results: true,
+                              sidebar: false,
+                            }),
+                            [spot.key]: !active,
+                          },
+                        })
+                      }
+                      className={`px-2.5 py-1 rounded text-[0.7rem] cursor-pointer transition-colors ${
+                        active
+                          ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                          : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      {spot.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </SettingRow>
 
         <SettingRow

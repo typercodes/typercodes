@@ -266,7 +266,7 @@ export default async function RootLayout({
                 <SeasonalOverlay />
                 <TrollOverlay />
                 <AnnouncementBanner />
-                <div className="relative z-10 flex-1 flex flex-col w-full max-w-[1380px] mx-auto px-5 sm:px-10">
+                <div className="relative z-10 flex-1 flex flex-col w-full max-w-[var(--tc-shell-max-w,1380px)] mx-auto px-5 sm:px-10">
                   <Header />
                   <main className="flex-1 flex flex-col">
                     <PageTransition>{children}</PageTransition>

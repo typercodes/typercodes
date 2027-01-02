@@ -60,6 +60,7 @@ import { findThemeById } from "@/lib/themes";
 import { resolveEffectiveSeason, SEASON_MAP } from "@/lib/seasons";
 import { CustomTooltip } from "./ui/CustomTooltip";
 import { ReplayModal } from "./ReplayModal";
+import { AdSlot } from "./AdSlot";
 import { ReportModal } from "./ReportModal";
 import { getDailyNumber } from "./typing/DailyStatusBar";
 import { playMilestoneChime } from "@/lib/sound";
@@ -1948,6 +1949,8 @@ export function ResultsView({
           </div>,
           document.body
         )}
+
+      <AdSlot placement="results" className="mt-2" />
 
       <ReplayModal
         resultId={showOwnReplay && stats.resultId ? stats.resultId : null}

@@ -100,6 +100,48 @@ export async function PATCH(req: Request) {
       ? current.defaultTheme
       : "typer-dark";
 
+  const rawAds = body.ads && typeof body.ads === "object" ? body.ads : undefined;
+  const currentAds = current.ads ?? DEFAULT_SITE_SETTINGS.ads!;
+  let nextAds = currentAds;
+  if (rawAds) {
+    let safeCtaUrl = currentAds.ctaUrl;
+    if (typeof rawAds.ctaUrl === "string") {
+      const trimmedUrl = rawAds.ctaUrl.trim().slice(0, 300);
+      if (!trimmedUrl) {
+        safeCtaUrl = "mailto:contact@typer.codes?subject=Sponsor%20typer.codes";
+      } else {
+        try {
+          const parsedUrl = new URL(trimmedUrl);
+          if (parsedUrl.protocol === "https:" || parsedUrl.protocol === "mailto:") {
+            safeCtaUrl = trimmedUrl;
+          }
+        } catch {
+          // ignore invalid url
+        }
+      }
+    }
+    nextAds = {
+      enabled: typeof rawAds.enabled === "boolean" ? rawAds.enabled : currentAds.enabled,
+      badge:
+        typeof rawAds.badge === "string" && rawAds.badge.trim()
+          ? rawAds.badge.trim().slice(0, 24)
+          : currentAds.badge,
+      headline:
+        typeof rawAds.headline === "string" && rawAds.headline.trim()
+          ? rawAds.headline.trim().slice(0, 120)
+          : currentAds.headline,
+      body:
+        typeof rawAds.body === "string"
+          ? rawAds.body.trim().slice(0, 180)
+          : currentAds.body,
+      ctaText:
+        typeof rawAds.ctaText === "string" && rawAds.ctaText.trim()
+          ? rawAds.ctaText.trim().slice(0, 32)
+          : currentAds.ctaText,
+      ctaUrl: safeCtaUrl,
+    };
+  }
+
   const next: SiteSettingsDTO = {
     siteName: typeof body.siteName === "string" && body.siteName.trim() ? body.siteName.trim().slice(0, 40) : current.siteName,
     tagline: typeof body.tagline === "string" ? body.tagline.trim().slice(0, 40) : current.tagline,
@@ -131,6 +173,7 @@ export async function PATCH(req: Request) {
           : current.generatorDefaults.defaultLines,
     },
     seasonal,
+    ads: nextAds,
   };
 
   const db = await getDb();
