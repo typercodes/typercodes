@@ -1,0 +1,24 @@
+# typer.codes
+
+> Minimalist, high-speed typing arena built specifically for programmers across 40+ programming, shell, and data languages.
+
+## Core Features
+- **40+ Programming Languages**: TypeScript, JavaScript, Python, Rust, Go, C, C++, Java, C#, SQL, Bash, CLI, HTML, CSS, YAML, Dockerfile, and 24 more.
+- **Procedural & Real GitHub Code**: Practice compositional code snippets or import live files from any public GitHub repository.
+- **Syntax DNA & Weakest-Pair Drills**: Tracks keystroke latency across brackets, operators, and indentation pairs to generate targeted practice drills.
+- **Replays, Ghost Racing & 1v1 Duels**: Watch top leaderboard runs keystroke by keystroke, race any recorded ghost cursor solo, or compete in real-time 1v1 WebSocket duels.
+- **Customization**: 102 built-in themes, custom hex theme editor, 40 coding fonts, Tape Mode, and mechanical keyboard sound packs.
+
+## Key Pages
+- Home & Typing Test: https://typer.codes/
+- All 40 Language Practice Pages: https://typer.codes/practice
+- TypeScript Typing Test: https://typer.codes/practice/typescript
+- Python Typing Test: https://typer.codes/practice/python
+- Rust Typing Test: https://typer.codes/practice/rust
+- Go Typing Test: https://typer.codes/practice/go
+- C++ Typing Test: https://typer.codes/practice/cpp
+- Global Leaderboard: https://typer.codes/leaderboard
+- Live 1v1 Code Races: https://typer.codes/race
+- About & Live Stats: https://typer.codes/about
+- Changelog: https://typer.codes/changelog
+- GitHub Repository: https://github.com/typercodes/typercodes

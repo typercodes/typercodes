@@ -17,7 +17,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useApp } from "./AppContext";
-import { LANGUAGE_MAP } from "@/lib/languages";
+import { isValidLanguage, LANGUAGE_MAP } from "@/lib/languages";
 import { LanguageIcon } from "./LanguageIcon";
 import { tokenizeCode, type TokenKind } from "@/lib/generator/tokenizer";
 import { generateProceduralSnippet } from "@/lib/generator";
@@ -2511,6 +2511,19 @@ export function TypingTest() {
         anim.rafId = 0;
       }
     };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const qLang = (params.get("lang") || "").trim().toLowerCase();
+    if (qLang && isValidLanguage(qLang)) {
+      if (prefs.language !== qLang) {
+        updatePrefs({ language: qLang });
+      }
+      window.history.replaceState(null, "", "/");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

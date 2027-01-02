@@ -24,7 +24,17 @@ import { LANGUAGES } from "@/lib/languages";
 import { LanguageIcon } from "@/components/LanguageIcon";
 import { AboutStatsChart, SupportSection, type WpmBucket } from "@/components/AboutInteractive";
 import { ScrollToTop } from "@/components/ScrollToTop";
+import type { Metadata } from "next";
 import { DiscordIcon, InstagramIcon, TikTokIcon, XIcon } from "@/components/SocialIcons";
+
+export const metadata: Metadata = {
+  title: "About",
+  description:
+    "Learn about typer.codes, live global developer typing statistics, supported programming languages, Syntax DNA analytics, and community links.",
+  alternates: {
+    canonical: "/about",
+  },
+};
 
 export const dynamic = "force-dynamic";
 

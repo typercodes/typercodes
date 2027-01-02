@@ -43,15 +43,12 @@ const lexendDeca = Lexend_Deca({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || "https://typer.codes"),
-  alternates: {
-    canonical: "/",
-  },
   title: {
     default: "typer.codes | minimalist typing test for developers",
     template: "%s · typer.codes",
   },
   description:
-    "Free minimalist typing test for developers across 40 programming languages. Practice compositional procedural & live GitHub code, Syntax DNA drills, 90+ themes, ranks, and live 1v1 races.",
+    "Free minimalist typing test for developers across 40+ programming languages. Practice procedural & live GitHub code, Syntax DNA drills, 102 themes, replays, and live 1v1 code races.",
   keywords: [
     "coding typing test",
     "developer typing speed",
@@ -59,7 +56,12 @@ export const metadata: Metadata = {
     "wpm code test",
     "typer.codes",
     "monkeytype for developers",
+    "code typing practice",
+    "syntax typing test",
   ],
+  category: "technology",
+  creator: "typer.codes",
+  publisher: "typer.codes",
   icons: {
     icon: [
       { url: "/favicon-48x48.png?v=9", sizes: "48x48", type: "image/png" },
@@ -74,7 +76,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "typer.codes | minimalist typing test for developers",
     description:
-      "Free minimalist typing test for developers across 40 programming languages. Practice compositional procedural & live GitHub code, Syntax DNA drills, 90+ themes, ranks, and live 1v1 races.",
+      "Free minimalist typing test for developers across 40+ programming languages. Practice procedural & live GitHub code, Syntax DNA drills, 102 themes, replays, and live 1v1 code races.",
     type: "website",
     siteName: "typer.codes",
     images: [
@@ -88,9 +90,11 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
+    site: "@typercodes",
+    creator: "@typercodes",
     title: "typer.codes | minimalist typing test for developers",
     description:
-      "Free typing test across 40 programming languages with procedural & live GitHub code, Syntax DNA drills, 90+ themes, and live 1v1 races.",
+      "Free typing test across 40+ programming languages with procedural & live GitHub code, Syntax DNA drills, 102 themes, and live 1v1 races.",
     images: ["/og-image.png?v=9"],
   },
 };
@@ -200,18 +204,47 @@ export default async function RootLayout({
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
-              "@type": "WebApplication",
-              name: "typer.codes",
-              url: process.env.SITE_URL || "https://typer.codes",
-              description:
-                "Free minimalist typing test for developers across 40 programming languages with compositional procedural code, live GitHub files, Syntax DNA drills, 22 themes, and live 1v1 code races.",
-              applicationCategory: "DeveloperApplication",
-              operatingSystem: "Any",
-              offers: {
-                "@type": "Offer",
-                price: "0",
-                priceCurrency: "USD",
-              },
+              "@graph": [
+                {
+                  "@type": "Organization",
+                  name: "typer.codes",
+                  url: process.env.SITE_URL || "https://typer.codes",
+                  logo: `${process.env.SITE_URL || "https://typer.codes"}/favicon-192x192.png`,
+                  sameAs: [
+                    "https://github.com/typercodes/typercodes",
+                    "https://x.com/typercodes",
+                    "https://discord.gg/tvscv9AXXz",
+                  ],
+                },
+                {
+                  "@type": "WebSite",
+                  name: "typer.codes",
+                  url: process.env.SITE_URL || "https://typer.codes",
+                },
+                {
+                  "@type": "WebApplication",
+                  name: "typer.codes",
+                  url: process.env.SITE_URL || "https://typer.codes",
+                  description:
+                    "Free minimalist typing test for developers across 40+ programming languages with procedural code, live GitHub snippets, Syntax DNA drills, 102 themes, replays, and live 1v1 code races.",
+                  applicationCategory: "DeveloperApplication",
+                  operatingSystem: "Any",
+                  isAccessibleForFree: true,
+                  featureList: [
+                    "40+ programming languages",
+                    "Procedural and live GitHub repository code typing",
+                    "Syntax DNA weakest symbol pair drills",
+                    "Keystroke replay playback and solo ghost racing",
+                    "Real-time 1v1 multiplayer code races",
+                    "102 themes and 40 monospace coding fonts",
+                  ],
+                  offers: {
+                    "@type": "Offer",
+                    price: "0",
+                    priceCurrency: "USD",
+                  },
+                },
+              ],
             }),
           }}
         />
