@@ -7,6 +7,7 @@ import {
   LineChart,
   List,
   Mail,
+  Megaphone,
   MessageSquare,
   Users,
 } from "lucide-react";
@@ -338,6 +339,33 @@ export default async function AboutPage() {
 
       {/* Support */}
       <SupportSection />
+
+      {/* Sponsor */}
+      <section id="sponsor" className="flex flex-col gap-3.5 scroll-mt-10">
+        <div className="flex items-center gap-2.5 text-[var(--sub)]">
+          <Megaphone size={20} strokeWidth={1.75} />
+          <h2 className="text-[1.75rem] font-normal tracking-tight">sponsor typer.codes</h2>
+        </div>
+        <p className="text-[var(--text)]/90">
+          Want to reach developers practicing real programming syntax every day? Reach out to{" "}
+          <a
+            href="mailto:contact@typer.codes?subject=Sponsor%20typer.codes"
+            className="text-[var(--main)] hover:underline"
+          >
+            contact@typer.codes
+          </a>{" "}
+          to sponsor a clean, non intrusive placement on results or non typing pages.
+        </p>
+        <div>
+          <a
+            href="mailto:contact@typer.codes?subject=Sponsor%20typer.codes"
+            className="tc-mt-btn inline-flex items-center gap-2 py-2.5 px-4 rounded-xl text-sm"
+          >
+            <Megaphone size={15} strokeWidth={2} />
+            <span>sponsor typer.codes</span>
+          </a>
+        </div>
+      </section>
 
       {/* Contact */}
       <section id="contact" className="flex flex-col gap-4 scroll-mt-10">
