@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 import type {
   AnnouncementDTO,
@@ -181,8 +181,16 @@ export function AppProvider({
   const [paletteInitialView, setPaletteInitialView] = useState<"root" | "language" | "theme" | "players" | "ads">("root");
   const [adminAlertCount, setAdminAlertCount] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [supportOpen, setSupportOpen] = useState(false);
-  const [changelogOpen, setChangelogOpen] = useState(false);
+  const [supportOpen, setSupportOpenState] = useState(false);
+  const [changelogOpen, setChangelogOpenState] = useState(false);
+
+  const setSupportOpen = useCallback((v: boolean) => {
+    startTransition(() => setSupportOpenState(v));
+  }, []);
+
+  const setChangelogOpen = useCallback((v: boolean) => {
+    startTransition(() => setChangelogOpenState(v));
+  }, []);
   const [xpGainToast, setXpGainToast] = useState<(XpGainPayload & { seq: number }) | null>(null);
   const [partnerLiveEditor, setPartnerLiveEditor] = useState<PartnerLiveEditorState | null>(null);
   const [adminAutoWrite, setAdminAutoWrite] = useState<AdminAutoWriteConfig>(DEFAULT_ADMIN_AUTO_WRITE);

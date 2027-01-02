@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, startTransition, useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -68,55 +68,55 @@ import type { AdminInsightsData } from "./admin/AdminInsightsTab";
 
 const AvatarCropperModal = dynamic(
   () => import("./AvatarCropperModal").then((m) => m.AvatarCropperModal),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminScoreModal = dynamic(
   () => import("./ui/AdminScoreModal").then((m) => m.AdminScoreModal),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminSystemTab = dynamic(
   () => import("./admin/AdminSystemTab").then((m) => m.AdminSystemTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminSessionsTab = dynamic(
   () => import("./admin/AdminSessionsTab").then((m) => m.AdminSessionsTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminBackupsPanel = dynamic(
   () => import("./admin/AdminBackupsPanel").then((m) => m.AdminBackupsPanel),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminSourcesTab = dynamic(
   () => import("./admin/AdminSourcesTab").then((m) => m.AdminSourcesTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminModerationTab = dynamic(
   () => import("./admin/AdminModerationTab").then((m) => m.AdminModerationTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminCommsTab = dynamic(
   () => import("./admin/AdminCommsTab").then((m) => m.AdminCommsTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminPartnerThemesTab = dynamic(
   () => import("./admin/AdminPartnerThemesTab").then((m) => m.AdminPartnerThemesTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminSettingsTab = dynamic(
   () => import("./admin/AdminSettingsTab").then((m) => m.AdminSettingsTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const ReplayPlayer = dynamic(
   () => import("./ReplayPlayer").then((m) => m.ReplayPlayer),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminInsightsTab = dynamic(
   () => import("./admin/AdminInsightsTab").then((m) => m.AdminInsightsTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 const AdminReportsTab = dynamic(
   () => import("./admin/AdminReportsTab").then((m) => m.AdminReportsTab),
-  { ssr: false }
+  { ssr: false, loading: () => null }
 );
 import { CustomSelect } from "./ui/CustomSelect";
 import { CustomCheckbox } from "./ui/CustomCheckbox";
@@ -1329,7 +1329,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   }, []);
 
   const selectTab = useCallback((next: TabId) => {
-    setTab(next);
+    startTransition(() => {
+      setTab(next);
+    });
     if (typeof window === "undefined") return;
     const url = new URL(window.location.href);
     if (next === "overview") {
@@ -1909,6 +1911,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         onPrefetchTab={prefetchTab}
       />
 
+      <Suspense fallback={null}>
       <div className="min-w-0 flex flex-col gap-6">
 
       {/* OVERVIEW TAB */}
@@ -5954,6 +5957,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         onDismiss={() => setToast(null)}
       />
       </div>
+      </Suspense>
     </div>
   );
 }
