@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 interface AdminReportRow {
   id: string;
@@ -32,8 +32,10 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const onCountsChangeRef = useRef(onCountsChange);
+  onCountsChangeRef.current = onCountsChange;
 
-  const loadReports = useCallback(async () => {
+  const loadReports = useCallback(async (notifyParent = false) => {
     setLoading(true);
     try {
       const res = await fetch(
@@ -49,15 +51,17 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
       }
       if (data.counts) {
         setCounts(data.counts);
-        onCountsChange?.(data.counts);
+        if (notifyParent) {
+          onCountsChangeRef.current?.(data.counts);
+        }
       }
     } finally {
       setLoading(false);
     }
-  }, [onCountsChange, statusFilter, typeFilter]);
+  }, [statusFilter, typeFilter]);
 
   useEffect(() => {
-    void loadReports();
+    void loadReports(false);
   }, [loadReports]);
 
   const updateReport = async (id: string, status: "open" | "resolved" | "dismissed") => {
@@ -75,7 +79,7 @@ export function AdminReportsTab({ onCountsChange }: AdminReportsTabProps) {
       });
       if (res.ok) {
         setMsg(`Report marked ${status}.`);
-        await loadReports();
+        await loadReports(true);
       } else {
         const d = (await res.json().catch(() => null)) as { error?: string } | null;
         setMsg(d?.error || "Could not update report.");
