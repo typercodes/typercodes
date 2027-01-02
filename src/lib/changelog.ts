@@ -18,6 +18,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
+    version: "v2.51.0",
+    date: "Jan 2, 2027",
+    title: "Test Duration modal, Infinite mode & Bail Out, Sponsor Ads, and faster Admin Panel",
+    ping: false,
+    changes: [
+      { kind: "feat", prefix: "feat(typing)", text: "upgraded the custom Test Duration modal with live human-readable previews, h/m/s parsing (such as 1h30m), 0 for infinite tests, and Esc > Bail Out to finish active infinite runs" },
+      { kind: "feat", prefix: "feat(ads)", text: "added opt-in sponsor banner placements (off, result, on, sellout) via the Support modal and Command Palette, keeping typing and race pages completely ad-free" },
+      { kind: "impr", prefix: "impr(ui)", text: "added outline-free elevated surfaces to floating dropdowns and popovers sitewide, plus a pending alert indicator on the admin icon when reports or flags need review" },
+      { kind: "impr", prefix: "impr(perf)", text: "code-split heavy admin tabs and global modals, eliminated redundant mount fetches, and added hover prefetching and tab caching for instant admin navigation" },
+    ],
+  },
+  {
     version: "v2.50.2",
     date: "Jan 2, 2027",
     title: "Smooth caret glide, Tab + Enter fix & typing canvas stability",

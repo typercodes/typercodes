@@ -235,6 +235,7 @@ export async function GET(req: Request) {
       activeAnnRow,
       flaggedRow,
       openReportsRow,
+      pendingPartnerRow,
       cacheRow,
       analyticsRows,
       resultsAggRow,
@@ -259,6 +260,7 @@ export async function GET(req: Request) {
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM announcements WHERE is_active = 1"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM test_results WHERE is_flagged = 1"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM reports WHERE status = 'open'"),
+      db.first<{ c: number }>("SELECT COUNT(*) as c FROM partner_themes WHERE status = 'submitted'"),
       db.first<{ c: number }>("SELECT COUNT(*) as c FROM snippet_cache"),
       db.all<AnalyticsEventRow>(
         `SELECT e.event_type, e.path, e.referrer_host, e.language, e.device, e.browser,
@@ -720,6 +722,7 @@ export async function GET(req: Request) {
         activeAnnouncements: Number(activeAnnRow?.c ?? 0),
         flaggedCount: Number(flaggedRow?.c ?? 0),
         openReportsCount: Number(openReportsRow?.c ?? 0),
+        pendingPartnerThemesCount: Number(pendingPartnerRow?.c ?? 0),
         cachedSnippets: Number(cacheRow?.c ?? 0),
       },
       insights: {

@@ -40,22 +40,14 @@ import {
   X,
 } from "lucide-react";
 import { useApp } from "./AppContext";
-import { AvatarCropperModal } from "./AvatarCropperModal";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { FloatingToast } from "./ui/FloatingToast";
-import { AdminScoreModal, type AdminScoreInitial } from "./ui/AdminScoreModal";
-import { AdminSystemTab, type SystemInfoData } from "./admin/AdminSystemTab";
-import { AdminSessionsTab, type AdminSessionRow } from "./admin/AdminSessionsTab";
+import type { AdminScoreInitial } from "./ui/AdminScoreModal";
+import type { SystemInfoData } from "./admin/AdminSystemTab";
+import type { AdminSessionRow } from "./admin/AdminSessionsTab";
 import { type AdminMessageRow } from "./admin/AdminMessagesSection";
 import { AdminSidebar, type AdminNavGroup, type AdminTabId } from "./admin/AdminSidebar";
-import { AdminBackupsPanel } from "./admin/AdminBackupsPanel";
-import { AdminSourcesTab } from "./admin/AdminSourcesTab";
-import { AdminModerationTab } from "./admin/AdminModerationTab";
-import { AdminCommsTab } from "./admin/AdminCommsTab";
-import { AdminPartnerThemesTab } from "./admin/AdminPartnerThemesTab";
-import { AdminSettingsTab } from "./admin/AdminSettingsTab";
 import { formatLocalTimezoneLabel, getBrowserTzOffsetMinutes } from "@/lib/timezone";
-import { ReplayPlayer } from "./ReplayPlayer";
 import type { ReplayFrame } from "@/lib/replay";
 import { safeJson } from "@/lib/http";
 import { APP_VERSION } from "@/lib/changelog";
@@ -74,6 +66,50 @@ import { UserTag } from "./UserTag";
 import { UserAvatar } from "./UserAvatar";
 import type { AdminInsightsData } from "./admin/AdminInsightsTab";
 
+const AvatarCropperModal = dynamic(
+  () => import("./AvatarCropperModal").then((m) => m.AvatarCropperModal),
+  { ssr: false }
+);
+const AdminScoreModal = dynamic(
+  () => import("./ui/AdminScoreModal").then((m) => m.AdminScoreModal),
+  { ssr: false }
+);
+const AdminSystemTab = dynamic(
+  () => import("./admin/AdminSystemTab").then((m) => m.AdminSystemTab),
+  { ssr: false }
+);
+const AdminSessionsTab = dynamic(
+  () => import("./admin/AdminSessionsTab").then((m) => m.AdminSessionsTab),
+  { ssr: false }
+);
+const AdminBackupsPanel = dynamic(
+  () => import("./admin/AdminBackupsPanel").then((m) => m.AdminBackupsPanel),
+  { ssr: false }
+);
+const AdminSourcesTab = dynamic(
+  () => import("./admin/AdminSourcesTab").then((m) => m.AdminSourcesTab),
+  { ssr: false }
+);
+const AdminModerationTab = dynamic(
+  () => import("./admin/AdminModerationTab").then((m) => m.AdminModerationTab),
+  { ssr: false }
+);
+const AdminCommsTab = dynamic(
+  () => import("./admin/AdminCommsTab").then((m) => m.AdminCommsTab),
+  { ssr: false }
+);
+const AdminPartnerThemesTab = dynamic(
+  () => import("./admin/AdminPartnerThemesTab").then((m) => m.AdminPartnerThemesTab),
+  { ssr: false }
+);
+const AdminSettingsTab = dynamic(
+  () => import("./admin/AdminSettingsTab").then((m) => m.AdminSettingsTab),
+  { ssr: false }
+);
+const ReplayPlayer = dynamic(
+  () => import("./ReplayPlayer").then((m) => m.ReplayPlayer),
+  { ssr: false }
+);
 const AdminInsightsTab = dynamic(
   () => import("./admin/AdminInsightsTab").then((m) => m.AdminInsightsTab),
   { ssr: false }
@@ -180,6 +216,7 @@ interface OverviewData {
     activeAnnouncements: number;
     flaggedCount: number;
     openReportsCount?: number;
+    pendingPartnerThemesCount?: number;
     cachedSnippets: number;
   };
   insights?: AdminInsightsData;
@@ -608,6 +645,9 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
           setAdminAlertCount(
             Number(data.metrics.flaggedCount ?? 0) + Number(data.metrics.openReportsCount ?? 0)
           );
+          if (typeof data.metrics.pendingPartnerThemesCount === "number") {
+            setPartnerPendingCount(data.metrics.pendingPartnerThemesCount);
+          }
           setLastRefreshedAt(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }));
         }
       }
@@ -783,19 +823,11 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   };
 
   useEffect(() => {
-    void loadAnnouncements();
-    void loadSources();
-    void loadSettings();
-    void loadUsers();
-    void loadTroll();
-  }, [loadAnnouncements, loadSources, loadSettings, loadUsers, loadTroll]);
-
-  useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
 
   const loadSystemInfo = useCallback(async () => {
-    setSystemLoading(true);
+    setSystemLoading((prev) => (systemInfo ? prev : true));
     try {
       const res = await fetch("/api/admin/system", { cache: "no-store" });
       if (res.ok) {
@@ -805,7 +837,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     } finally {
       setSystemLoading(false);
     }
-  }, []);
+  }, [systemInfo]);
 
   const runSystemAction = async (
     action:
@@ -868,7 +900,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   };
 
   const loadSessions = useCallback(async () => {
-    setSessionsLoading(true);
+    setSessionsLoading((prev) => (sessionsList.length > 0 ? prev : true));
     try {
       const res = await fetch("/api/admin/sessions", { cache: "no-store" });
       if (res.ok) {
@@ -878,7 +910,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     } finally {
       setSessionsLoading(false);
     }
-  }, []);
+  }, [sessionsList.length]);
 
   const handleRevokeSession = async (id: string) => {
     const res = await fetch(`/api/admin/sessions?id=${encodeURIComponent(id)}`, { method: "DELETE" });
@@ -924,7 +956,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   };
 
   const loadExplorerResults = useCallback(async () => {
-    setExplorerLoading(true);
+    setExplorerLoading((prev) => (explorerResults.length > 0 ? prev : true));
     try {
       const qs = new URLSearchParams({
         q: expSearch.trim(),
@@ -1206,13 +1238,50 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
     await Promise.all([loadAdminMessages(), loadUsers(userSearch, userFilter)]);
   };
 
+  const tabFetchedAtRef = useRef<Partial<Record<TabId, number>>>({});
+  const ensureTabData = useCallback(
+    (targetTab: TabId, force = false) => {
+      const now = Date.now();
+      const last = tabFetchedAtRef.current[targetTab] ?? 0;
+      if (!force && now - last < 45_000) return;
+      tabFetchedAtRef.current[targetTab] = now;
+
+      if (targetTab === "users") void loadUsers(userSearch, userFilter);
+      else if (targetTab === "settings") void loadSettings();
+      else if (targetTab === "sources") void loadSources();
+      else if (targetTab === "announcements") {
+        void loadAnnouncements();
+        void loadAdminMessages();
+      } else if (targetTab === "troll") void loadTroll();
+      else if (targetTab === "system") void loadSystemInfo();
+      else if (targetTab === "results") void loadExplorerResults();
+      else if (targetTab === "sessions") void loadSessions();
+    },
+    [
+      loadAdminMessages,
+      loadAnnouncements,
+      loadExplorerResults,
+      loadSessions,
+      loadSettings,
+      loadSources,
+      loadSystemInfo,
+      loadTroll,
+      loadUsers,
+      userFilter,
+      userSearch,
+    ]
+  );
+
+  const prefetchTab = useCallback(
+    (targetTab: AdminTabId) => {
+      ensureTabData(targetTab as TabId, false);
+    },
+    [ensureTabData]
+  );
+
   useEffect(() => {
-    if (tab === "system") void loadSystemInfo();
-    else if (tab === "results") void loadExplorerResults();
-    else if (tab === "sessions") void loadSessions();
-    else if (tab === "troll") void loadTroll();
-    else if (tab === "announcements") void loadAdminMessages();
-  }, [loadAdminMessages, loadExplorerResults, loadSessions, loadSystemInfo, loadTroll, tab]);
+    ensureTabData(tab, false);
+  }, [ensureTabData, tab]);
 
   useEffect(() => {
     if (!managedUser) return;
@@ -1223,15 +1292,6 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
   useEffect(() => {
     if (typeof window === "undefined") return;
     setTzLabel(formatLocalTimezoneLabel());
-    // Seed pending partner-theme count for the sidebar badge before the tab is opened
-    void fetch("/api/admin/partner-themes?status=submitted", { cache: "no-store" })
-      .then((res) => (res.ok ? safeJson<{ counts?: { submitted?: number } } | null>(res, null) : null))
-      .then((data) => {
-        if (data?.counts && typeof data.counts.submitted === "number") {
-          setPartnerPendingCount(data.counts.submitted);
-        }
-      })
-      .catch(() => undefined);
     const sp = new URLSearchParams(window.location.search);
     const rawTab = sp.get("tab");
     if (rawTab === "backups") {
@@ -1846,6 +1906,7 @@ export function AdminDashboard({ currentAdminId }: { currentAdminId: string }) {
         activeTab={tab}
         subtitle={tabMeta[tab].subtitle}
         onSelectTab={selectTab}
+        onPrefetchTab={prefetchTab}
       />
 
       <div className="min-w-0 flex flex-col gap-6">

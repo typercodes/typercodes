@@ -35,6 +35,7 @@ interface AdminSidebarProps {
   activeTab: AdminTabId;
   subtitle?: string;
   onSelectTab: (tab: AdminTabId) => void;
+  onPrefetchTab?: (tab: AdminTabId) => void;
 }
 
 export function AdminSidebar({
@@ -42,6 +43,7 @@ export function AdminSidebar({
   activeTab,
   subtitle,
   onSelectTab,
+  onPrefetchTab,
 }: AdminSidebarProps) {
   const activeGroup =
     groups.find((g) => g.items.some((item) => item.id === activeTab)) ?? groups[0];
@@ -75,6 +77,13 @@ export function AdminSidebar({
                   group.items.find((it) => it.id === remembered)?.id ??
                   group.items[0]?.id;
                 if (next) onSelectTab(next);
+              }}
+              onMouseEnter={() => {
+                const remembered = lastTabByGroupRef.current[group.title];
+                const next =
+                  group.items.find((it) => it.id === remembered)?.id ??
+                  group.items[0]?.id;
+                if (next) onPrefetchTab?.(next);
               }}
               className={`relative flex items-center gap-2 pb-3 text-sm whitespace-nowrap cursor-pointer transition-colors border-b-2 -mb-[1px] shrink-0 ${
                 isGroupActive
@@ -110,6 +119,7 @@ export function AdminSidebar({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
+                  onMouseEnter={() => onPrefetchTab?.(item.id)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap cursor-pointer transition-colors ${
                     active
                       ? "bg-[var(--bg-alt)] text-[var(--main)] font-medium"

@@ -7,6 +7,17 @@ This project follows strict [Semantic Versioning](https://semver.org/) (`MAJOR.M
 - **MINOR** (`x.+1.0`): new features, modes, analytics metrics, or tools
 - **MAJOR** (`+1.0.0`): breaking changes or major architectural/visual overhauls
 
+## [v2.51.0] — Jan 2, 2027
+*Test Duration modal, Infinite mode & Bail Out, Sponsor Ads, and faster Admin Panel*
+
+### Features
+- feat(typing): upgraded the custom Test Duration modal with live human-readable previews, h/m/s parsing (such as 1h30m), 0 for infinite tests, and Esc > Bail Out to finish active infinite runs
+- feat(ads): added opt-in sponsor banner placements (off, result, on, sellout) via the Support modal and Command Palette, keeping typing and race pages completely ad-free
+
+### Improvements
+- impr(ui): added outline-free elevated surfaces to floating dropdowns and popovers sitewide, plus a pending alert indicator on the admin icon when reports or flags need review
+- impr(perf): code-split heavy admin tabs and global modals, eliminated redundant mount fetches, and added hover prefetching and tab caching for instant admin navigation
+
 ## [v2.49.1] — Dec 31, 2026
 *Internal admin diagnostics & maintenance*
 
