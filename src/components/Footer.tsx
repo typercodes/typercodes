@@ -20,6 +20,7 @@ import { APP_VERSION } from "@/lib/changelog";
 
 export function Footer() {
   const { prefs, openPalette, isTypingActive, user, setSupportOpen, setChangelogOpen, partnerThemeDefs } = useApp();
+  if (prefs.hideFooter) return null;
   const activeTheme = findThemeById(prefs.theme, partnerThemeDefs);
   const fontScale = prefs.fontFamily !== "custom" ? CODE_FONT_MAP[prefs.fontFamily]?.scale ?? 1 : 1;
 

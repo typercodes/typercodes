@@ -128,6 +128,11 @@ interface CodeLineProps {
   highContrast: boolean;
   tapeMode: boolean;
   blockCaretIndex?: number;
+  isActiveLine?: boolean;
+  dimLine?: boolean;
+  activeLineHighlight?: boolean;
+  showIndentGuides?: boolean;
+  tabSize?: number;
   registerCharRef: (idx: number, el: HTMLSpanElement | null) => void;
 }
 
@@ -152,12 +157,31 @@ const CodeLine = React.memo(function CodeLine({
   highContrast,
   tapeMode,
   blockCaretIndex = -1,
+  isActiveLine = false,
+  dimLine = false,
+  activeLineHighlight = false,
+  showIndentGuides = false,
+  tabSize = 2,
   registerCharRef,
 }: CodeLineProps) {
   return (
     <div
       data-tc-line={line.lineIdx}
-      className={tapeMode ? "inline-flex items-baseline shrink-0" : "flex items-start min-h-[1.6em]"}
+      className={`${
+        tapeMode ? "inline-flex items-baseline shrink-0" : "flex items-start min-h-[1.6em] px-1.5 -mx-1.5 rounded"
+      } ${!tapeMode && activeLineHighlight && isActiveLine ? "bg-[var(--bg-alt)]/55" : ""} ${
+        !tapeMode && dimLine ? "opacity-40 transition-opacity duration-150" : ""
+      }`.trim()}
+      style={
+        !tapeMode && showIndentGuides
+          ? {
+              backgroundImage: `repeating-linear-gradient(to right, color-mix(in srgb, var(--sub) 18%, transparent) 0 1px, transparent 1px ${tabSize}ch)`,
+              backgroundSize: `${tabSize * 4}ch 100%`,
+              backgroundRepeat: "no-repeat",
+              backgroundPosition: lineNumbers ? "2rem 0" : "0.375rem 0",
+            }
+          : undefined
+      }
     >
       {lineNumbers && !tapeMode && (
         <span
@@ -459,6 +483,7 @@ export function TypingTest() {
   }, []);
 
   const tabArmedRef = useRef<number>(0);
+  const lastShiftSideRef = useRef<"left" | "right" | null>(null);
   const lastWarnedSecRef = useRef<number | null>(null);
   const usedAutoWriteRef = useRef(false);
   const autoWriteFakeRemainingRef = useRef<number | null>(null);
@@ -2037,7 +2062,7 @@ export function TypingTest() {
         expected = code[workingTyped.length];
       }
     }
-    if (expected === " ") {
+    if (expected === " " && prefs.smartEnterSkipSpaces !== false) {
       let scan = workingTyped.length;
       while (scan < code.length && code[scan] === " ") scan++;
       if (scan < code.length && code[scan] === "\n") {
@@ -2143,7 +2168,10 @@ export function TypingTest() {
     typedRef.current = nextTyped;
     setTyped(nextTyped);
     lastKeyMsRef.current = performance.now();
-    if (nextTyped.length >= code.length) {
+    if (
+      nextTyped.length >= code.length ||
+      (prefs.quickEnd && code.slice(nextTyped.length).trim().length === 0)
+    ) {
       void finishTest(nextTyped);
     }
   };
@@ -2212,13 +2240,42 @@ export function TypingTest() {
       return;
     }
     const prevExpected = workingTyped.length > 0 ? code[workingTyped.length - 1] : undefined;
+    let oppositeShiftMismatch = false;
+    if (prefs.oppositeShiftMode === "on" && lastShiftSideRef.current && expected !== " ") {
+      const leftShifted = new Set("~!@#$%QWERTASDFGZXCVB");
+      const rightShifted = new Set('^&*()_+{}|:"<>?YUIOPHJKLNM');
+      if (leftShifted.has(expected) && lastShiftSideRef.current === "left") {
+        oppositeShiftMismatch = true;
+      } else if (rightShifted.has(expected) && lastShiftSideRef.current === "right") {
+        oppositeShiftMismatch = true;
+      }
+    }
     const isOk =
-      ch === expected ||
-      (prefs.lazyMode &&
-        /[a-zA-Z]/.test(ch) &&
-        ch.toLowerCase() === expected.toLowerCase());
+      !oppositeShiftMismatch &&
+      (ch === expected ||
+        (prefs.lazyMode &&
+          /[a-zA-Z]/.test(ch) &&
+          ch.toLowerCase() === expected.toLowerCase()));
     totalKeystrokesRef.current += 1;
     recordSymbolEvent(expected, !isOk, prevExpected);
+
+    if (
+      ch === " " &&
+      prefs.minBurstMode !== "off" &&
+      startedAt &&
+      workingTyped.length >= 8 &&
+      burstTimesRef.current.length >= 4
+    ) {
+      const windowMs = Math.max(250, nowTs - burstTimesRef.current[0]!);
+      const recentBurstWpm = (burstTimesRef.current.length / 5) / (windowMs / 60_000);
+      if (recentBurstWpm < (prefs.minBurstWpm || 60)) {
+        setErrorPulse((n) => n + 1);
+        playKeySound(prefs.soundPack, "err", prefs.soundVolume, prefs.soundOnError);
+        setLoadNotice(`failed: min burst (${Math.round(recentBurstWpm)} < ${prefs.minBurstWpm || 60} wpm)`);
+        resetSessionState();
+        return;
+      }
+    }
 
     if (ch === " " && prefs.difficulty === "expert" && currentTokenHasError(workingTyped)) {
       setErrorPulse((n) => n + 1);
@@ -2323,13 +2380,18 @@ export function TypingTest() {
     setTyped(nextTyped);
     lastKeyMsRef.current = performance.now();
 
-    if (nextTyped.length >= code.length) {
+    if (
+      nextTyped.length >= code.length ||
+      (prefs.quickEnd && code.slice(nextTyped.length).trim().length === 0)
+    ) {
       void finishTest(nextTyped);
     }
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (!pageActiveRef.current || finished || loading) return;
+    if (e.code === "ShiftLeft") lastShiftSideRef.current = "left";
+    else if (e.code === "ShiftRight") lastShiftSideRef.current = "right";
     telemetryRef.current.sawKeyboard = true;
     if (e.nativeEvent && e.nativeEvent.isTrusted === false) {
       telemetryRef.current.untrustedEvents += 1;
@@ -2577,7 +2639,8 @@ export function TypingTest() {
       rawWidth = sRect.width;
     }
     const lineEl = targetSpan.closest("[data-tc-line]") as HTMLElement | null;
-    const stableLineHeight = Math.round(effectiveFontSize * 1.56);
+    const resolvedLineHeight = prefs.lineHeightScale || 1.56;
+    const stableLineHeight = Math.round(effectiveFontSize * resolvedLineHeight);
     const lineTop = lineEl
       ? lineEl.offsetParent === container
         ? lineEl.offsetTop
@@ -3093,9 +3156,11 @@ export function TypingTest() {
     >
       {/* Three separate floating Monkeytype-style pills matching the screenshot */}
       <div
-        data-focus-hidden={startedAt ? "true" : "false"}
+        data-focus-hidden={startedAt || prefs.hideModeBar ? "true" : "false"}
         className={`mt-2 sm:mt-4 w-full max-w-full flex flex-wrap items-center justify-center gap-3 sm:gap-4 text-[0.82rem] sm:text-[0.88rem] select-none tc-chrome-fade ${
-          startedAt ? "opacity-0 -translate-y-1.5 pointer-events-none" : "opacity-100 translate-y-0"
+          startedAt || prefs.hideModeBar
+            ? "opacity-0 -translate-y-1.5 pointer-events-none"
+            : "opacity-100 translate-y-0"
         }`}
       >
         {/* Pill 1: Code modifiers */}
@@ -3439,7 +3504,13 @@ export function TypingTest() {
               color: progressColorVar,
               opacity: startedAt ? prefs.liveProgressOpacity : 0,
             }}
-            className="flex items-baseline gap-5 leading-none tabular-nums transition-opacity duration-250 ease-out"
+            className={`flex items-baseline gap-5 leading-none tabular-nums transition-opacity duration-250 ease-out ${
+              prefs.liveProgressSize === "small"
+                ? "scale-90 origin-left"
+                : prefs.liveProgressSize === "large"
+                ? "scale-115 origin-left"
+                : ""
+            }`}
           >
             {(prefs.liveProgressStyle === "mini" || prefs.liveProgressStyle === "text") && (
               <span
@@ -3595,7 +3666,7 @@ export function TypingTest() {
               : prefs.showAllLines
               ? "min-h-[260px] sm:min-h-[380px]"
               : "h-[260px] sm:h-[380px]"
-          } cursor-text select-none ${errorPulse > 0 ? "tc-error-shake" : ""}`}
+          } cursor-text select-none ${errorPulse > 0 && prefs.errorShake !== false ? "tc-error-shake" : ""}`}
           onAnimationEnd={() => setErrorPulse(0)}
         >
           <textarea
@@ -3665,8 +3736,13 @@ export function TypingTest() {
                 ref={codeContainerRef}
                 style={{
                   fontSize: `${effectiveFontSize}px`,
-                  lineHeight: 1.56,
-                  letterSpacing: "0.01em",
+                  lineHeight: prefs.lineHeightScale || 1.56,
+                  letterSpacing:
+                    prefs.letterSpacing === "tight"
+                      ? "-0.02em"
+                      : prefs.letterSpacing === "wide"
+                      ? "0.06em"
+                      : "0.01em",
                   ...(prefs.tapeMode === "off"
                     ? {
                         transform: `translate3d(0, -${scrollOffset}px, 0)`,
@@ -3727,7 +3803,9 @@ export function TypingTest() {
                     className={`pointer-events-none absolute top-0 left-0 will-change-transform ${
                       prefs.caretStyle === "block" ? "z-0" : "z-10"
                     } ${
-                      !isKeying && prefs.caretStyle !== "outline" ? "tc-caret-blink" : ""
+                      prefs.caretBlink !== false && !isKeying && prefs.caretStyle !== "outline"
+                        ? "tc-caret-blink"
+                        : ""
                     }`}
                     style={{
                       boxSizing: "border-box",
@@ -3903,6 +3981,15 @@ export function TypingTest() {
                           highContrast={prefs.highContrast}
                           tapeMode={prefs.tapeMode !== "off"}
                           blockCaretIndex={focused && prefs.caretStyle === "block" ? typed.length : -1}
+                          isActiveLine={line.lineIdx === currentLineNum - 1}
+                          dimLine={Boolean(
+                            prefs.dimUntypedLines &&
+                              startedAt &&
+                              Math.abs(line.lineIdx - (currentLineNum - 1)) > 1
+                          )}
+                          activeLineHighlight={Boolean(prefs.activeLineHighlight)}
+                          showIndentGuides={Boolean(prefs.showIndentGuides)}
+                          tabSize={prefs.tabSize}
                           matchedBracketIndices={matchedBracketIndices}
                           registerCharRef={registerCharRef}
                         />

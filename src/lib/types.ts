@@ -297,6 +297,11 @@ export const DEFAULT_PROFILE_CUSTOMIZATION: ProfileCustomization = {
   pinnedQuote: "",
 };
 
+export type MinBurstMode = "off" | "fixed" | "flex";
+export type LetterSpacingMode = "tight" | "normal" | "wide";
+export type LiveProgressSize = "small" | "medium" | "large";
+export type LineHeightScale = 1.35 | 1.56 | 1.8 | 2.0;
+
 export interface PublicUser {
   id: string;
   username: string;
@@ -440,6 +445,24 @@ export interface UserPreferences {
   autoSkipComments: boolean;
   highlightBracketPairs: boolean;
   symbolHints: boolean;
+  // v2.65 Monkeytype + typer.codes extended settings
+  minBurstMode: MinBurstMode;
+  minBurstWpm: number;
+  quickEnd: boolean;
+  oppositeShiftMode: "off" | "on";
+  activeLineHighlight: boolean;
+  dimUntypedLines: boolean;
+  showIndentGuides: boolean;
+  lineHeightScale: LineHeightScale;
+  letterSpacing: LetterSpacingMode;
+  caretBlink: boolean;
+  errorShake: boolean;
+  smartEnterSkipSpaces: boolean;
+  liveProgressSize: LiveProgressSize;
+  showPbLine: boolean;
+  alwaysShowWordsHistory: boolean;
+  hideFooter: boolean;
+  hideModeBar: boolean;
 }
 
 export const DEFAULT_PREFERENCES: UserPreferences = {
@@ -548,6 +571,23 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   autoSkipComments: false,
   highlightBracketPairs: true,
   symbolHints: false,
+  minBurstMode: "off",
+  minBurstWpm: 60,
+  quickEnd: false,
+  oppositeShiftMode: "off",
+  activeLineHighlight: false,
+  dimUntypedLines: false,
+  showIndentGuides: false,
+  lineHeightScale: 1.56,
+  letterSpacing: "normal",
+  caretBlink: true,
+  errorShake: true,
+  smartEnterSkipSpaces: true,
+  liveProgressSize: "medium",
+  showPbLine: true,
+  alwaysShowWordsHistory: false,
+  hideFooter: false,
+  hideModeBar: false,
 };
 
 export interface AnnouncementDTO {

@@ -1235,6 +1235,51 @@ export function CommandPalette() {
     addBool("cfg-tips", "Show key tips", <Keyboard {...ICON_PROPS} />, prefs.showKeyTips, (showKeyTips) => updatePrefs({ showKeyTips }));
     addBool("cfg-oof", "Out of focus warning", <Eye {...ICON_PROPS} />, prefs.showOutOfFocusWarning, (showOutOfFocusWarning) => updatePrefs({ showOutOfFocusWarning }));
     addBool("cfg-caps", "Caps Lock warning", <Keyboard {...ICON_PROPS} />, prefs.capsLockWarning, (capsLockWarning) => updatePrefs({ capsLockWarning }));
+    addEnum("cfg-minburst", "Min burst", <Gauge {...ICON_PROPS} />, prefs.minBurstMode, [
+      { val: "off", label: "off" },
+      { val: "fixed", label: "fixed" },
+      { val: "flex", label: "flex" },
+    ], (minBurstMode) => updatePrefs({ minBurstMode }));
+    if (prefs.minBurstMode !== "off") {
+      addEnum("cfg-minburstwpm", "Min burst speed", <Gauge {...ICON_PROPS} />, prefs.minBurstWpm, [
+        { val: 40, label: "40 wpm" },
+        { val: 60, label: "60 wpm" },
+        { val: 80, label: "80 wpm" },
+        { val: 100, label: "100 wpm" },
+        { val: 120, label: "120 wpm" },
+      ], (minBurstWpm) => updatePrefs({ minBurstWpm }));
+    }
+    addBool("cfg-quickend", "Quick end", <Zap {...ICON_PROPS} />, prefs.quickEnd, (quickEnd) => updatePrefs({ quickEnd }));
+    addEnum("cfg-oppshift", "Opposite shift mode", <Keyboard {...ICON_PROPS} />, prefs.oppositeShiftMode, [
+      { val: "off", label: "off" },
+      { val: "on", label: "on" },
+    ], (oppositeShiftMode) => updatePrefs({ oppositeShiftMode }));
+    addBool("cfg-smartenter", "Smart enter skip spaces", <Code2 {...ICON_PROPS} />, prefs.smartEnterSkipSpaces !== false, (smartEnterSkipSpaces) => updatePrefs({ smartEnterSkipSpaces }));
+    addBool("cfg-cblink", "Caret blink", <SlidersHorizontal {...ICON_PROPS} />, prefs.caretBlink !== false, (caretBlink) => updatePrefs({ caretBlink }));
+    addBool("cfg-errshake", "Error shake", <SlidersHorizontal {...ICON_PROPS} />, prefs.errorShake !== false, (errorShake) => updatePrefs({ errorShake }));
+    addEnum("cfg-lheight", "Line spacing", <SlidersHorizontal {...ICON_PROPS} />, prefs.lineHeightScale || 1.56, [
+      { val: 1.35, label: "compact" },
+      { val: 1.56, label: "normal" },
+      { val: 1.8, label: "relaxed" },
+      { val: 2.0, label: "spacious" },
+    ], (lineHeightScale) => updatePrefs({ lineHeightScale }));
+    addEnum("cfg-lspace", "Letter spacing", <Type {...ICON_PROPS} />, prefs.letterSpacing || "normal", [
+      { val: "tight", label: "tight" },
+      { val: "normal", label: "normal" },
+      { val: "wide", label: "wide" },
+    ], (letterSpacing) => updatePrefs({ letterSpacing }));
+    addEnum("cfg-lpsize", "Live progress size", <Gauge {...ICON_PROPS} />, prefs.liveProgressSize || "medium", [
+      { val: "small", label: "small" },
+      { val: "medium", label: "medium" },
+      { val: "large", label: "large" },
+    ], (liveProgressSize) => updatePrefs({ liveProgressSize }));
+    addBool("cfg-actline", "Active line highlight", <Eye {...ICON_PROPS} />, prefs.activeLineHighlight, (activeLineHighlight) => updatePrefs({ activeLineHighlight }));
+    addBool("cfg-dimlines", "Dim untyped lines", <Eye {...ICON_PROPS} />, prefs.dimUntypedLines, (dimUntypedLines) => updatePrefs({ dimUntypedLines }));
+    addBool("cfg-indentg", "Indent guides", <Code2 {...ICON_PROPS} />, prefs.showIndentGuides, (showIndentGuides) => updatePrefs({ showIndentGuides }));
+    addBool("cfg-pbline", "Show PB line on chart", <Gauge {...ICON_PROPS} />, prefs.showPbLine !== false, (showPbLine) => updatePrefs({ showPbLine }));
+    addBool("cfg-alwayshist", "Always show typed history", <Eye {...ICON_PROPS} />, prefs.alwaysShowWordsHistory, (alwaysShowWordsHistory) => updatePrefs({ alwaysShowWordsHistory }));
+    addBool("cfg-hidemodebar", "Hide mode bar", <Eye {...ICON_PROPS} />, prefs.hideModeBar, (hideModeBar) => updatePrefs({ hideModeBar }));
+    addBool("cfg-hidefooter", "Hide footer", <Eye {...ICON_PROPS} />, prefs.hideFooter, (hideFooter) => updatePrefs({ hideFooter }));
 
     return items;
   }, [closePalette, prefs, updatePrefs]);

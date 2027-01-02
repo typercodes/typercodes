@@ -194,7 +194,7 @@ export function ResultsView({
   const [copied, setCopied] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
   const [challengeState, setChallengeState] = useState<"idle" | "creating" | "copied" | "err">("idle");
-  const [showReview, setShowReview] = useState(false);
+  const [showReview, setShowReview] = useState(Boolean(prefs.alwaysShowWordsHistory));
   const [dnaExpanded, setDnaExpanded] = useState(false);
   const [showOwnReplay, setShowOwnReplay] = useState(false);
   const [reportSnippetOpen, setReportSnippetOpen] = useState(false);
@@ -1185,7 +1185,7 @@ export function ResultsView({
               </g>
             ))}
 
-            {chart.pbY !== null && chart.prevPb !== null && (
+            {prefs.showPbLine !== false && chart.pbY !== null && chart.prevPb !== null && (
               <g>
                 <line
                   x1={chart.padL}

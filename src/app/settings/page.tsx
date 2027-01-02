@@ -113,9 +113,13 @@ import {
   type KeymapLegendStyle,
   type KeymapMode,
   type KeymapStyle,
+  type LetterSpacingMode,
+  type LineHeightScale,
   type LiveMetricStyle,
   type LiveProgressColor,
+  type LiveProgressSize,
   type LiveProgressStyle,
+  type MinBurstMode,
   type PublicUser,
   type QuickRestartMode,
   type RandomThemeMode,
@@ -1066,6 +1070,57 @@ function SettingsContent() {
             })}
           </div>
         </SettingRow>
+
+        <SettingRow
+          icon={<Gauge size={13} />}
+          title="min burst"
+          description="Automatically fail the test if your rolling burst WPM drops below a minimum threshold on word boundaries."
+          visible={match("min burst", "burst", "speed", "fail", "behavior")}
+        >
+          <SegmentedButtons<MinBurstMode>
+            value={prefs.minBurstMode}
+            onChange={(minBurstMode) => updatePrefs({ minBurstMode })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "fixed", label: "fixed" },
+              { id: "flex", label: "flex" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Gauge size={13} />}
+          title="min burst speed"
+          description="Target rolling burst WPM threshold for min burst mode."
+          visible={prefs.minBurstMode !== "off" && match("min burst speed", "wpm", "burst", "behavior")}
+        >
+          <div className="flex items-center gap-3 w-full">
+            <input
+              type="range"
+              min={20}
+              max={200}
+              step={5}
+              value={prefs.minBurstWpm}
+              onChange={(e) => updatePrefs({ minBurstWpm: Number(e.target.value) })}
+              className="tc-slider flex-1"
+            />
+            <span className="text-xs text-[var(--main)] tabular-nums w-16 text-right">
+              {prefs.minBurstWpm} wpm
+            </span>
+          </div>
+        </SettingRow>
+
+        <SettingRow
+          icon={<FastForward size={13} />}
+          title="quick end"
+          description="Finish the test immediately when only trailing whitespace or newlines remain."
+          visible={match("quick end", "finish", "fast", "behavior")}
+        >
+          <ToggleButtons
+            value={prefs.quickEnd}
+            onChange={(quickEnd) => updatePrefs({ quickEnd })}
+          />
+        </SettingRow>
       </AccordionGroup>
 
       {/* 2. INPUT */}
@@ -1224,6 +1279,34 @@ function SettingsContent() {
           visible={match("auto indent", "enter", "input")}
         >
           <ToggleButtons value={prefs.autoIndent} onChange={(autoIndent) => updatePrefs({ autoIndent })} />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Indent size={13} />}
+          title="smart enter skip spaces"
+          description="Automatically advance past trailing spaces before a newline when pressing enter."
+          visible={match("smart enter", "skip spaces", "enter", "input")}
+        >
+          <ToggleButtons
+            value={prefs.smartEnterSkipSpaces !== false}
+            onChange={(smartEnterSkipSpaces) => updatePrefs({ smartEnterSkipSpaces })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Keyboard size={13} />}
+          title="opposite shift mode"
+          description="Enforce proper touch-typing opposite-hand Shift usage for uppercase letters and symbols."
+          visible={match("opposite shift", "shift", "touch typing", "input")}
+        >
+          <SegmentedButtons<"off" | "on">
+            value={prefs.oppositeShiftMode}
+            onChange={(oppositeShiftMode) => updatePrefs({ oppositeShiftMode })}
+            options={[
+              { id: "off", label: "off" },
+              { id: "on", label: "on" },
+            ]}
+          />
         </SettingRow>
 
         <SettingRow
@@ -1524,6 +1607,30 @@ function SettingsContent() {
               { id: "outline", label: "outline" },
               { id: "underline", label: "underline" },
             ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<TextCursor size={13} />}
+          title="caret blink"
+          description="Blink the caret smoothly while waiting or paused between keystrokes."
+          visible={prefs.caretStyle !== "off" && match("caret blink", "blink", "caret")}
+        >
+          <ToggleButtons
+            value={prefs.caretBlink !== false}
+            onChange={(caretBlink) => updatePrefs({ caretBlink })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Activity size={13} />}
+          title="error shake"
+          description="Play a subtle horizontal shake cue on strict or stop-on-error mistakes."
+          visible={match("error shake", "shake", "mistake", "caret")}
+        >
+          <ToggleButtons
+            value={prefs.errorShake !== false}
+            onChange={(errorShake) => updatePrefs({ errorShake })}
           />
         </SettingRow>
       </AccordionGroup>
@@ -2249,6 +2356,118 @@ function SettingsContent() {
             onChange={(colorfulMode) => updatePrefs({ colorfulMode })}
           />
         </SettingRow>
+
+        <SettingRow
+          icon={<AlignLeft size={13} />}
+          title="line spacing"
+          description="Adjust vertical line height between rows in the code editor."
+          visible={match("line spacing", "line height", "spacing", "appearance")}
+        >
+          <SegmentedButtons<LineHeightScale>
+            value={prefs.lineHeightScale || 1.56}
+            onChange={(lineHeightScale) => updatePrefs({ lineHeightScale })}
+            options={[
+              { id: 1.35, label: "compact" },
+              { id: 1.56, label: "normal" },
+              { id: 1.8, label: "relaxed" },
+              { id: 2.0, label: "spacious" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Type size={13} />}
+          title="letter spacing"
+          description="Adjust horizontal character tracking inside the typing canvas."
+          visible={match("letter spacing", "tracking", "kerning", "appearance")}
+        >
+          <SegmentedButtons<LetterSpacingMode>
+            value={prefs.letterSpacing || "normal"}
+            onChange={(letterSpacing) => updatePrefs({ letterSpacing })}
+            options={[
+              { id: "tight", label: "tight" },
+              { id: "normal", label: "normal" },
+              { id: "wide", label: "wide" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Gauge size={13} />}
+          title="live progress size"
+          description="Scale the timer, WPM, and accuracy display above the typing area."
+          visible={match("live progress size", "timer size", "scale", "appearance")}
+        >
+          <SegmentedButtons<LiveProgressSize>
+            value={prefs.liveProgressSize || "medium"}
+            onChange={(liveProgressSize) => updatePrefs({ liveProgressSize })}
+            options={[
+              { id: "small", label: "small" },
+              { id: "medium", label: "medium" },
+              { id: "large", label: "large" },
+            ]}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<AlignLeft size={13} />}
+          title="active line highlight"
+          description="Highlight the current code line softly while typing, similar to VS Code."
+          visible={match("active line", "highlight", "vscode", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.activeLineHighlight}
+            onChange={(activeLineHighlight) => updatePrefs({ activeLineHighlight })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Eye size={13} />}
+          title="dim untyped lines"
+          description="Dim surrounding lines outside your current line while actively typing."
+          visible={match("dim untyped", "focus", "lines", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.dimUntypedLines}
+            onChange={(dimUntypedLines) => updatePrefs({ dimUntypedLines })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Indent size={13} />}
+          title="indent guides"
+          description="Display subtle vertical indentation guides on indented code blocks."
+          visible={match("indent guides", "guides", "indentation", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.showIndentGuides}
+            onChange={(showIndentGuides) => updatePrefs({ showIndentGuides })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<Activity size={13} />}
+          title="show pb line on chart"
+          description="Draw your previous personal best horizontal reference line on the results WPM chart."
+          visible={match("pb line", "chart", "results", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.showPbLine !== false}
+            onChange={(showPbLine) => updatePrefs({ showPbLine })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<List size={13} />}
+          title="always show typed history"
+          description="Automatically expand the typed snippet and error breakdown on the results screen."
+          visible={match("words history", "typed history", "results", "appearance")}
+        >
+          <ToggleButtons
+            value={prefs.alwaysShowWordsHistory}
+            onChange={(alwaysShowWordsHistory) => updatePrefs({ alwaysShowWordsHistory })}
+          />
+        </SettingRow>
       </AccordionGroup>
 
       {/* 6. THEME */}
@@ -2952,6 +3171,30 @@ function SettingsContent() {
           <ToggleButtons
             value={prefs.seasonalEffects !== false}
             onChange={(seasonalEffects) => updatePrefs({ seasonalEffects })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<EyeOff size={13} />}
+          title="hide mode bar"
+          description="Hide the top mode and submode pills when idle (still reachable via Esc)."
+          visible={match("hide mode bar", "mode bar", "minimal", "hide")}
+        >
+          <ToggleButtons
+            value={prefs.hideModeBar}
+            onChange={(hideModeBar) => updatePrefs({ hideModeBar })}
+          />
+        </SettingRow>
+
+        <SettingRow
+          icon={<EyeOff size={13} />}
+          title="hide footer"
+          description="Hide the bottom footer bar completely across the site."
+          visible={match("hide footer", "footer", "minimal", "hide")}
+        >
+          <ToggleButtons
+            value={prefs.hideFooter}
+            onChange={(hideFooter) => updatePrefs({ hideFooter })}
           />
         </SettingRow>
       </AccordionGroup>
