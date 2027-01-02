@@ -159,6 +159,10 @@ export interface AdPlacementPrefs {
 
 export interface SponsorAdConfig {
   enabled: boolean;
+  format?: "text" | "image";
+  imageUrl?: string;
+  imageAlt?: string;
+  imageFit?: "cover" | "contain";
   badge: string;
   headline: string;
   body: string;

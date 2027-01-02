@@ -108,7 +108,7 @@ export async function PATCH(req: Request) {
     if (typeof rawAds.ctaUrl === "string") {
       const trimmedUrl = rawAds.ctaUrl.trim().slice(0, 300);
       if (!trimmedUrl) {
-        safeCtaUrl = "mailto:contact@typer.codes?subject=Sponsor%20typer.codes";
+        safeCtaUrl = "";
       } else {
         try {
           const parsedUrl = new URL(trimmedUrl);
@@ -120,14 +120,48 @@ export async function PATCH(req: Request) {
         }
       }
     }
+
+    let safeImageUrl = currentAds.imageUrl ?? "";
+    if (typeof rawAds.imageUrl === "string") {
+      const trimmedImg = rawAds.imageUrl.trim();
+      if (!trimmedImg) {
+        safeImageUrl = "";
+      } else if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmedImg)) {
+        if (trimmedImg.length <= 450_000) {
+          safeImageUrl = trimmedImg;
+        }
+      } else if (trimmedImg.length <= 500) {
+        try {
+          const parsedImg = new URL(trimmedImg);
+          if (parsedImg.protocol === "https:") {
+            safeImageUrl = trimmedImg;
+          }
+        } catch {
+          // ignore invalid url
+        }
+      }
+    }
+
     nextAds = {
       enabled: typeof rawAds.enabled === "boolean" ? rawAds.enabled : currentAds.enabled,
+      format: rawAds.format === "image" ? "image" : rawAds.format === "text" ? "text" : (currentAds.format ?? "text"),
+      imageUrl: safeImageUrl,
+      imageAlt:
+        typeof rawAds.imageAlt === "string"
+          ? rawAds.imageAlt.trim().slice(0, 120)
+          : (currentAds.imageAlt ?? ""),
+      imageFit:
+        rawAds.imageFit === "contain"
+          ? "contain"
+          : rawAds.imageFit === "cover"
+          ? "cover"
+          : (currentAds.imageFit ?? "cover"),
       badge:
         typeof rawAds.badge === "string" && rawAds.badge.trim()
           ? rawAds.badge.trim().slice(0, 24)
-          : currentAds.badge,
+          : (currentAds.badge || "Ad"),
       headline:
-        typeof rawAds.headline === "string" && rawAds.headline.trim()
+        typeof rawAds.headline === "string"
           ? rawAds.headline.trim().slice(0, 120)
           : currentAds.headline,
       body:
@@ -137,7 +171,7 @@ export async function PATCH(req: Request) {
       ctaText:
         typeof rawAds.ctaText === "string" && rawAds.ctaText.trim()
           ? rawAds.ctaText.trim().slice(0, 32)
-          : currentAds.ctaText,
+          : (currentAds.ctaText || "OPEN"),
       ctaUrl: safeCtaUrl,
     };
   }

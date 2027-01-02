@@ -50,6 +50,10 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   seasonal: { ...DEFAULT_SEASONAL_SETTINGS },
   ads: {
     enabled: false,
+    format: "text",
+    imageUrl: "",
+    imageAlt: "",
+    imageFit: "cover",
     badge: "Ad",
     headline: "",
     body: "",

@@ -30,8 +30,9 @@ export function AdSlot({
   if (!enabledForPlacement) return null;
 
   const ad = siteSettings.ads;
+  const isImageAd = ad?.format === "image" && Boolean(ad.imageUrl?.trim());
   const hasActiveAd = Boolean(
-    ad?.enabled && ad.headline?.trim() && ad.ctaUrl?.trim()
+    ad?.enabled && (isImageAd || (ad.headline?.trim() && ad.ctaUrl?.trim()))
   );
 
   // Empty / unconfigured ad placeholder matching Monkeytype's dark Ad block
@@ -62,11 +63,54 @@ export function AdSlot({
   }
 
   const badge = ad?.badge?.trim() || "Ad";
+  const ctaUrl = ad?.ctaUrl?.trim() || "";
+  const isExternal = /^https?:\/\//i.test(ctaUrl);
+
+  // Full-image banner ad
+  if (isImageAd && ad?.imageUrl) {
+    const imgSrc = ad.imageUrl.trim();
+    const imgAlt = ad.imageAlt?.trim() || "Sponsor advertisement";
+    const imgFitClass = ad.imageFit === "contain" ? "object-contain" : "object-cover";
+    const inner = (
+      <>
+        <img
+          src={imgSrc}
+          alt={imgAlt}
+          className={`w-full h-full ${imgFitClass}`}
+        />
+        <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-white text-[0.6rem] font-semibold uppercase tracking-wider pointer-events-none">
+          {badge}
+        </span>
+      </>
+    );
+
+    if (ctaUrl) {
+      return (
+        <a
+          href={ctaUrl}
+          target={isExternal ? "_blank" : undefined}
+          rel={isExternal ? "noreferrer noopener sponsored" : undefined}
+          aria-label={imgAlt}
+          className={`w-full max-w-[728px] mx-auto h-[90px] shrink-0 box-border rounded-md overflow-hidden relative block bg-[var(--bg-alt)] ${className}`}
+        >
+          {inner}
+        </a>
+      );
+    }
+
+    return (
+      <div
+        aria-label={imgAlt}
+        className={`w-full max-w-[728px] mx-auto h-[90px] shrink-0 box-border rounded-md overflow-hidden relative block bg-[var(--bg-alt)] ${className}`}
+      >
+        {inner}
+      </div>
+    );
+  }
+
   const headline = ad!.headline.trim();
   const body = ad?.body?.trim() || "";
   const ctaText = ad?.ctaText?.trim() || "OPEN";
-  const ctaUrl = ad!.ctaUrl.trim();
-  const isExternal = /^https?:\/\//i.test(ctaUrl);
 
   if (placement === "sidebar") {
     return (

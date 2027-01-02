@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -8,10 +8,15 @@ import {
   Flower2,
   Ghost,
   Heart,
+  Image as ImageIcon,
+  Play,
   Plus,
   Snowflake,
   Sparkles,
   Sun,
+  Trash2,
+  Type as TypeIcon,
+  Upload,
   X,
 } from "lucide-react";
 import { AdminMfaCard } from "@/components/AdminMfaCard";
@@ -35,7 +40,7 @@ import {
   type SiteSettingsDTO,
 } from "@/lib/types";
 
-type SettingsSubTab = "general" | "seasonal" | "languages" | "supporters" | "security";
+type SettingsSubTab = "general" | "ads" | "seasonal" | "languages" | "supporters" | "security";
 
 interface AskConfirmOpts {
   title: string;
@@ -95,19 +100,86 @@ export function AdminSettingsTab({
   askConfirm,
 }: AdminSettingsTabProps) {
   const [subTab, setSubTab] = useState<SettingsSubTab>("general");
-  const [adEnabledDraft, setAdEnabledDraft] = useState(settings.ads?.enabled !== false);
-  const [adBadgeDraft, setAdBadgeDraft] = useState(settings.ads?.badge || "sponsor");
-  const [adHeadlineDraft, setAdHeadlineDraft] = useState(
-    settings.ads?.headline || "reach thousands of developers daily on typer.codes"
+  const [adEnabledDraft, setAdEnabledDraft] = useState(Boolean(settings.ads?.enabled));
+  const [adFormatDraft, setAdFormatDraft] = useState<"text" | "image">(
+    settings.ads?.format === "image" ? "image" : "text"
   );
-  const [adBodyDraft, setAdBodyDraft] = useState(
-    settings.ads?.body ||
-      "Minimalist, non-intrusive sponsor placements on results, footer, or sidebar."
+  const [adImageUrlDraft, setAdImageUrlDraft] = useState(settings.ads?.imageUrl || "");
+  const [adImageAltDraft, setAdImageAltDraft] = useState(settings.ads?.imageAlt || "");
+  const [adImageFitDraft, setAdImageFitDraft] = useState<"cover" | "contain">(
+    settings.ads?.imageFit === "contain" ? "contain" : "cover"
   );
-  const [adCtaTextDraft, setAdCtaTextDraft] = useState(settings.ads?.ctaText || "advertise here");
-  const [adCtaUrlDraft, setAdCtaUrlDraft] = useState(
-    settings.ads?.ctaUrl || "mailto:contact@typer.codes?subject=Sponsor%20typer.codes"
-  );
+  const [adBadgeDraft, setAdBadgeDraft] = useState(settings.ads?.badge || "Ad");
+  const [adHeadlineDraft, setAdHeadlineDraft] = useState(settings.ads?.headline || "");
+  const [adBodyDraft, setAdBodyDraft] = useState(settings.ads?.body || "");
+  const [adCtaTextDraft, setAdCtaTextDraft] = useState(settings.ads?.ctaText || "OPEN");
+  const [adCtaUrlDraft, setAdCtaUrlDraft] = useState(settings.ads?.ctaUrl || "");
+  const adFileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const ads = settings.ads;
+    if (!ads) return;
+    setAdEnabledDraft(Boolean(ads.enabled));
+    setAdFormatDraft(ads.format === "image" ? "image" : "text");
+    setAdImageUrlDraft(ads.imageUrl || "");
+    setAdImageAltDraft(ads.imageAlt || "");
+    setAdImageFitDraft(ads.imageFit === "contain" ? "contain" : "cover");
+    setAdBadgeDraft(ads.badge || "Ad");
+    setAdHeadlineDraft(ads.headline || "");
+    setAdBodyDraft(ads.body || "");
+    setAdCtaTextDraft(ads.ctaText || "OPEN");
+    setAdCtaUrlDraft(ads.ctaUrl || "");
+  }, [settings.ads]);
+
+  const handleAdImageUpload = (file: File | undefined) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.type === "image/svg+xml") {
+      onNotify("err", "Please choose a PNG, JPG, WebP, or GIF image.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = typeof reader.result === "string" ? reader.result : "";
+      if (!rawUrl) return;
+      if (file.type === "image/gif" || rawUrl.length <= 280_000) {
+        if (rawUrl.length > 440_000) {
+          onNotify("err", "Image is too large (max ~320 KB). Please compress it first.");
+          return;
+        }
+        setAdImageUrlDraft(rawUrl);
+        setAdFormatDraft("image");
+        return;
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        const maxW = 1456;
+        const maxH = 180;
+        const scale = Math.min(1, maxW / img.width, maxH / img.height);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          setAdImageUrlDraft(rawUrl);
+          setAdFormatDraft("image");
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        const out = canvas.toDataURL("image/webp", 0.88);
+        if (out.length > 440_000) {
+          onNotify("err", "Compressed image is still too large. Use a smaller file or image URL.");
+          return;
+        }
+        setAdImageUrlDraft(out);
+        setAdFormatDraft("image");
+      };
+      img.onerror = () => onNotify("err", "Could not read that image file.");
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  };
 
   const seasonal = settings.seasonal;
   const effectiveSeason = resolveEffectiveSeason(seasonal);
@@ -199,6 +271,7 @@ export function AdminSettingsTab({
 
   const subTabs: Array<{ id: SettingsSubTab; label: string }> = [
     { id: "general", label: "General" },
+    { id: "ads", label: "Ads" },
     { id: "seasonal", label: "Seasonal" },
     { id: "languages", label: `Languages (${settings.enabledLanguages.length})` },
     { id: "supporters", label: `Supporters (${(settings.supporters ?? []).length})` },
@@ -344,89 +417,345 @@ export function AdminSettingsTab({
               </div>
             )}
           </div>
+        </div>
+      )}
 
-          <div className="pt-4 border-t border-[var(--bg)] flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="text-xs text-[var(--text)]">sponsor &amp; ad space</div>
-                <div className="text-[0.68rem] text-[var(--sub)]">
-                  Configure sponsor copy shown to users who keep ads enabled on results, footer, or sidebar.
+      {/* ADS */}
+      {subTab === "ads" && (
+        <div className="rounded-xl bg-[var(--bg-alt)] p-6 flex flex-col gap-6">
+          {/* Header + Status toggle */}
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <div className="text-sm font-medium text-[var(--text)]">Sponsor &amp; Ad Management</div>
+              <p className="text-xs text-[var(--sub)]">
+                Shown on results and non typing page footers for users with ads enabled. Never shown on typing or race pages.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAdEnabledDraft((v) => !v)}
+              className={`px-3.5 py-2 rounded-lg text-xs cursor-pointer transition-colors shrink-0 ${
+                adEnabledDraft
+                  ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                  : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+              }`}
+            >
+              {adEnabledDraft ? "active (live)" : "paused (shows Ad placeholder)"}
+            </button>
+          </div>
+
+          {/* Live 728x90 preview */}
+          <div className="flex flex-col gap-2">
+            <div className="text-[0.7rem] uppercase tracking-wider text-[var(--sub)]">
+              live preview (728x90)
+            </div>
+            <div className="rounded-xl bg-[var(--bg)] p-4 flex items-center justify-center">
+              {!adEnabledDraft ||
+              (adFormatDraft === "image"
+                ? !adImageUrlDraft.trim()
+                : !adHeadlineDraft.trim() || !adCtaUrlDraft.trim()) ? (
+                <div className="w-full max-w-[728px] h-[84px] rounded-md bg-[var(--bg-alt)] flex items-center justify-center">
+                  <span className="px-2.5 py-0.5 rounded bg-[var(--sub)]/45 text-[var(--bg)] font-bold text-lg tracking-tight select-none">
+                    Ad
+                  </span>
                 </div>
-              </div>
+              ) : adFormatDraft === "image" ? (
+                <div className="w-full max-w-[728px] h-[90px] rounded-md overflow-hidden relative bg-[var(--bg-alt)]">
+                  <img
+                    src={adImageUrlDraft.trim()}
+                    alt={adImageAltDraft.trim() || "Ad preview"}
+                    className={`w-full h-full ${
+                      adImageFitDraft === "contain" ? "object-contain" : "object-cover"
+                    }`}
+                  />
+                  <span className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 text-white text-[0.6rem] font-semibold uppercase tracking-wider">
+                    {adBadgeDraft.trim() || "Ad"}
+                  </span>
+                </div>
+              ) : (
+                <div className="w-full max-w-[728px] min-h-[84px] rounded-md overflow-hidden bg-[var(--text)] text-[var(--bg)] flex items-center justify-between gap-4 px-5 py-3">
+                  <div className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-[0.65rem] font-medium uppercase tracking-wider text-[var(--bg)]/55">
+                      {adBadgeDraft.trim() || "Ad"}
+                    </span>
+                    <span className="text-sm sm:text-base font-bold text-[var(--bg)] truncate">
+                      {adHeadlineDraft.trim()}
+                    </span>
+                    {adBodyDraft.trim() && (
+                      <span className="text-xs text-[var(--bg)]/70 truncate hidden sm:inline">
+                        {adBodyDraft.trim()}
+                      </span>
+                    )}
+                  </div>
+                  <span className="bg-[#1fb36a] text-white font-semibold uppercase tracking-wide text-sm px-6 py-2.5 rounded-full inline-flex items-center gap-2 shrink-0">
+                    <span>{adCtaTextDraft.trim() || "OPEN"}</span>
+                    <Play size={12} fill="currentColor" strokeWidth={0} />
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Format selector */}
+          <div className="flex flex-col gap-2">
+            <div className="text-[0.7rem] uppercase tracking-wider text-[var(--sub)]">
+              banner format
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 max-w-md">
               <button
                 type="button"
-                onClick={() => setAdEnabledDraft((v) => !v)}
-                className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
-                  adEnabledDraft
+                onClick={() => setAdFormatDraft("image")}
+                className={`flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                  adFormatDraft === "image"
                     ? "bg-[var(--main)] text-[var(--bg)] font-medium"
-                    : "bg-[var(--bg)] text-[var(--sub)]"
+                    : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
                 }`}
               >
-                {adEnabledDraft ? "ads enabled" : "ads disabled"}
+                <ImageIcon size={14} />
+                <span>full image banner</span>
               </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <input
-                type="text"
-                maxLength={24}
-                value={adBadgeDraft}
-                onChange={(e) => setAdBadgeDraft(e.target.value)}
-                placeholder="badge (e.g. sponsor)"
-                className="tc-input bg-[var(--bg)] text-xs py-2"
-              />
-              <input
-                type="text"
-                maxLength={32}
-                value={adCtaTextDraft}
-                onChange={(e) => setAdCtaTextDraft(e.target.value)}
-                placeholder="CTA button label"
-                className="tc-input bg-[var(--bg)] text-xs py-2"
-              />
-              <input
-                type="text"
-                maxLength={120}
-                value={adHeadlineDraft}
-                onChange={(e) => setAdHeadlineDraft(e.target.value)}
-                placeholder="sponsor headline"
-                className="tc-input bg-[var(--bg)] text-xs py-2 sm:col-span-2"
-              />
-              <input
-                type="text"
-                maxLength={180}
-                value={adBodyDraft}
-                onChange={(e) => setAdBodyDraft(e.target.value)}
-                placeholder="short sponsor description"
-                className="tc-input bg-[var(--bg)] text-xs py-2 sm:col-span-2"
-              />
-              <input
-                type="text"
-                maxLength={300}
-                value={adCtaUrlDraft}
-                onChange={(e) => setAdCtaUrlDraft(e.target.value)}
-                placeholder="https://... or mailto:contact@typer.codes"
-                className="tc-input bg-[var(--bg)] text-xs py-2 sm:col-span-2"
-              />
-            </div>
-            <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() =>
-                  void onSaveSettings({
-                    ads: {
-                      enabled: adEnabledDraft,
-                      badge: adBadgeDraft.trim() || "sponsor",
-                      headline: adHeadlineDraft.trim() || "sponsor typer.codes",
-                      body: adBodyDraft.trim(),
-                      ctaText: adCtaTextDraft.trim() || "learn more",
-                      ctaUrl: adCtaUrlDraft.trim(),
-                    },
-                  })
-                }
-                className="tc-btn-primary text-xs py-2 px-4"
+                onClick={() => setAdFormatDraft("text")}
+                className={`flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                  adFormatDraft === "text"
+                    ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                    : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                }`}
               >
-                save sponsor ad
+                <TypeIcon size={14} />
+                <span>text + button banner</span>
               </button>
             </div>
+          </div>
+
+          {/* Form fields */}
+          {adFormatDraft === "image" ? (
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <label className="text-xs text-[var(--sub)]">
+                  banner image (recommended 728x90 or 1456x180, PNG/JPG/WebP/GIF)
+                </label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <input
+                    ref={adFileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleAdImageUpload(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => adFileInputRef.current?.click()}
+                    className="tc-btn-subtle text-xs py-2 px-3.5 inline-flex items-center gap-1.5"
+                  >
+                    <Upload size={13} />
+                    <span>upload image</span>
+                  </button>
+                  <input
+                    type="text"
+                    maxLength={500}
+                    value={adImageUrlDraft.startsWith("data:") ? "" : adImageUrlDraft}
+                    onChange={(e) => setAdImageUrlDraft(e.target.value)}
+                    placeholder={
+                      adImageUrlDraft.startsWith("data:")
+                        ? "uploaded local image active (or paste https://...)"
+                        : "or paste https://... image URL"
+                    }
+                    className="tc-input bg-[var(--bg)] text-xs py-2 flex-1 min-w-[220px]"
+                  />
+                  {adImageUrlDraft && (
+                    <button
+                      type="button"
+                      onClick={() => setAdImageUrlDraft("")}
+                      className="tc-btn-subtle text-xs py-2 px-3 inline-flex items-center gap-1 text-[var(--error)]"
+                    >
+                      <Trash2 size={13} />
+                      <span>remove</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs text-[var(--sub)]">image fit</label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setAdImageFitDraft("cover")}
+                      className={`py-2 rounded-lg text-xs cursor-pointer transition-colors ${
+                        adImageFitDraft === "cover"
+                          ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                          : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      fill (cover)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAdImageFitDraft("contain")}
+                      className={`py-2 rounded-lg text-xs cursor-pointer transition-colors ${
+                        adImageFitDraft === "contain"
+                          ? "bg-[var(--main)] text-[var(--bg)] font-medium"
+                          : "bg-[var(--bg)] text-[var(--sub)] hover:text-[var(--text)]"
+                      }`}
+                    >
+                      fit (contain)
+                    </button>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs text-[var(--sub)]">corner badge</label>
+                  <input
+                    type="text"
+                    maxLength={24}
+                    value={adBadgeDraft}
+                    onChange={(e) => setAdBadgeDraft(e.target.value)}
+                    placeholder="Ad"
+                    className="tc-input bg-[var(--bg)] text-xs py-2"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs text-[var(--sub)]">alt text</label>
+                  <input
+                    type="text"
+                    maxLength={120}
+                    value={adImageAltDraft}
+                    onChange={(e) => setAdImageAltDraft(e.target.value)}
+                    placeholder="Sponsor name or description"
+                    className="tc-input bg-[var(--bg)] text-xs py-2"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-[var(--sub)]">destination URL (where clicking the banner goes)</label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={adCtaUrlDraft}
+                  onChange={(e) => setAdCtaUrlDraft(e.target.value)}
+                  placeholder="https://sponsor.com/?utm_source=typercodes"
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-[var(--sub)]">badge</label>
+                <input
+                  type="text"
+                  maxLength={24}
+                  value={adBadgeDraft}
+                  onChange={(e) => setAdBadgeDraft(e.target.value)}
+                  placeholder="Ad"
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs text-[var(--sub)]">button label</label>
+                <input
+                  type="text"
+                  maxLength={32}
+                  value={adCtaTextDraft}
+                  onChange={(e) => setAdCtaTextDraft(e.target.value)}
+                  placeholder="OPEN"
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <label className="text-xs text-[var(--sub)]">headline</label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={adHeadlineDraft}
+                  onChange={(e) => setAdHeadlineDraft(e.target.value)}
+                  placeholder="Ship faster with..."
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <label className="text-xs text-[var(--sub)]">short description (optional)</label>
+                <input
+                  type="text"
+                  maxLength={180}
+                  value={adBodyDraft}
+                  onChange={(e) => setAdBodyDraft(e.target.value)}
+                  placeholder="One line pitch shown next to the headline"
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
+                <label className="text-xs text-[var(--sub)]">destination URL</label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  value={adCtaUrlDraft}
+                  onChange={(e) => setAdCtaUrlDraft(e.target.value)}
+                  placeholder="https://sponsor.com/?utm_source=typercodes"
+                  className="tc-input bg-[var(--bg)] text-xs py-2"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Save / Clear actions */}
+          <div className="pt-3 border-t border-[var(--bg)] flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setAdEnabledDraft(false);
+                setAdImageUrlDraft("");
+                setAdImageAltDraft("");
+                setAdHeadlineDraft("");
+                setAdBodyDraft("");
+                setAdCtaUrlDraft("");
+                void onSaveSettings({
+                  ads: {
+                    enabled: false,
+                    format: adFormatDraft,
+                    imageUrl: "",
+                    imageAlt: "",
+                    imageFit: adImageFitDraft,
+                    badge: "Ad",
+                    headline: "",
+                    body: "",
+                    ctaText: "OPEN",
+                    ctaUrl: "",
+                  },
+                });
+              }}
+              className="tc-btn-subtle text-xs py-2 px-3.5 text-[var(--sub)]"
+            >
+              clear &amp; pause ad
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void onSaveSettings({
+                  ads: {
+                    enabled: adEnabledDraft,
+                    format: adFormatDraft,
+                    imageUrl: adImageUrlDraft.trim(),
+                    imageAlt: adImageAltDraft.trim(),
+                    imageFit: adImageFitDraft,
+                    badge: adBadgeDraft.trim() || "Ad",
+                    headline: adHeadlineDraft.trim(),
+                    body: adBodyDraft.trim(),
+                    ctaText: adCtaTextDraft.trim() || "OPEN",
+                    ctaUrl: adCtaUrlDraft.trim(),
+                  },
+                })
+              }
+              className="tc-btn-primary text-xs py-2 px-5"
+            >
+              save ad settings
+            </button>
           </div>
         </div>
       )}
